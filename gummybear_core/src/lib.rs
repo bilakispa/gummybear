@@ -1,16 +1,36 @@
-pub struct Core {}
+mod boot_rom;
+mod cartridge;
+
+use log::{error, info};
+
+use boot_rom::BootRom;
+use cartridge::Cartridge;
+
+pub struct Core {
+    boot_rom: BootRom,
+    cartridge: Cartridge,
+}
 
 impl Core {
     pub fn new() -> Self {
-        Self {}
+        Self {
+            boot_rom: BootRom::new(),
+            cartridge: Cartridge::new(),
+        }
     }
 
-    pub fn load_boot_rom(&mut self, _data: Vec<u8>) {
-        todo!("Boot ROM loading logic");
+    pub fn load_boot_rom(&mut self, data: Vec<u8>) {
+        match self.boot_rom.load(&data) {
+            Ok(_) => info!("Boot ROM loaded"),
+            Err(e) => error!("Failed to load boot ROM: {}", e),
+        }
     }
 
-    pub fn load_cartridge(&mut self, _data: Vec<u8>) {
-        todo!("Cartridge ROM loading logic");
+    pub fn load_cartridge(&mut self, data: Vec<u8>) {
+        match self.cartridge.load(&data) {
+            Ok(_) => info!("Cartridge loaded"),
+            Err(e) => error!("Failed to load cartridge: {}", e),
+        }
     }
 
     pub fn step(&mut self) {
