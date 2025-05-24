@@ -1,14 +1,17 @@
 mod boot_rom;
 mod cartridge;
+mod cpu;
 
 use log::{error, info};
 
 use boot_rom::BootRom;
 use cartridge::Cartridge;
+use cpu::Cpu;
 
 pub struct Core {
     boot_rom: BootRom,
     cartridge: Cartridge,
+    _cpu: Cpu,
 }
 
 impl Core {
@@ -16,6 +19,7 @@ impl Core {
         Self {
             boot_rom: BootRom::new(),
             cartridge: Cartridge::new(),
+            _cpu: Cpu::new(),
         }
     }
 

@@ -1,0 +1,65 @@
+enum Flag {
+    Zero = 0b1000_0000,
+    Negative = 0b100_0000,
+    HalfCarry = 0b10_0000,
+    Carry = 0b1_0000,
+}
+
+impl From<Flag> for u8 {
+    fn from(value: Flag) -> Self {
+        value as u8
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct FlagsRegister {
+    pub z: bool,
+    pub n: bool,
+    pub h: bool,
+    pub c: bool,
+}
+
+impl FlagsRegister {
+    pub fn new() -> Self {
+        Self {
+            z: false,
+            n: false,
+            h: false,
+            c: false,
+        }
+    }
+}
+
+impl Default for FlagsRegister {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl From<u8> for FlagsRegister {
+    fn from(value: u8) -> Self {
+        Self {
+            z: (value & Flag::Zero as u8) != 0,
+            n: (value & Flag::Negative as u8) != 0,
+            h: (value & Flag::HalfCarry as u8) != 0,
+            c: (value & Flag::Carry as u8) != 0,
+        }
+    }
+}
+
+impl From<FlagsRegister> for u8 {
+    fn from(value: FlagsRegister) -> Self {
+        let zero_bit = if value.z { Flag::Zero as u8 } else { 0 };
+        let negative_bit = if value.n { Flag::Negative as u8 } else { 0 };
+        let half_carry_bit = if value.h { Flag::HalfCarry as u8 } else { 0 };
+        let carry_bit = if value.c { Flag::Carry as u8 } else { 0 };
+
+        zero_bit | negative_bit | half_carry_bit | carry_bit
+    }
+}
+
+impl From<FlagsRegister> for u16 {
+    fn from(value: FlagsRegister) -> Self {
+        u16::from(u8::from(value))
+    }
+}
