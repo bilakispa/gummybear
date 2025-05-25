@@ -1,10 +1,10 @@
-const BANK0_START: usize = 0x0000;
-const BANK0_END: usize = 0x3FFF;
-const BANK0_SIZE: usize = BANK0_END - BANK0_START + 1;
+pub const BANK0_START: usize = 0x0000;
+pub const BANK0_END: usize = 0x3FFF;
+pub const BANK0_SIZE: usize = BANK0_END - BANK0_START + 1;
 
-const BANKN_START: usize = 0x4000;
-const BANKN_END: usize = 0x7FFF;
-const BANKN_SIZE: usize = BANKN_END - BANKN_START + 1;
+pub const BANKN_START: usize = 0x4000;
+pub const BANKN_END: usize = 0x7FFF;
+pub const BANKN_SIZE: usize = BANKN_END - BANKN_START + 1;
 
 pub struct Cartridge {
     pub bank0: [u8; BANK0_SIZE],

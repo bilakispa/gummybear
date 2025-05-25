@@ -1,6 +1,6 @@
-const BOOT_ROM_START: usize = 0x0000;
-const BOOT_ROM_END: usize = 0x00FF;
-const BOOT_ROM_SIZE: usize = BOOT_ROM_END - BOOT_ROM_START + 1;
+pub const BOOT_ROM_START: usize = 0x0000;
+pub const BOOT_ROM_END: usize = 0x00FF;
+pub const BOOT_ROM_SIZE: usize = BOOT_ROM_END - BOOT_ROM_START + 1;
 
 pub struct BootRom {
     pub data: [u8; BOOT_ROM_SIZE],
