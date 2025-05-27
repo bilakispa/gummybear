@@ -1,6 +1,7 @@
 mod boot_rom;
 mod cartridge;
 mod cpu;
+mod instructions;
 mod mmu;
 
 use std::{cell::RefCell, rc::Rc};
@@ -9,14 +10,18 @@ use log::{error, info};
 
 use boot_rom::BootRom;
 use cartridge::Cartridge;
-use cpu::Cpu;
+use cpu::{Cpu, CPU_CLOCK_SPEED};
+use instructions::{execute, fetch, InstructionError};
 use mmu::Mmu;
+
+const FRAME_PER_SECOND: usize = 60;
+const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;
 
 pub struct Core {
     boot_rom: Rc<RefCell<BootRom>>,
     cartridge: Rc<RefCell<Cartridge>>,
-    _cpu: Cpu,
-    _mmu: Mmu,
+    cpu: Cpu,
+    mmu: Mmu,
 }
 
 impl Core {
@@ -27,8 +32,8 @@ impl Core {
         Self {
             boot_rom: boot_rom.clone(),
             cartridge: cartridge.clone(),
-            _cpu: Cpu::new(),
-            _mmu: Mmu::new(boot_rom, cartridge),
+            cpu: Cpu::new(),
+            mmu: Mmu::new(boot_rom, cartridge),
         }
     }
 
@@ -47,7 +52,30 @@ impl Core {
     }
 
     pub fn step(&mut self) {
-        todo!("Core step logic");
+        let mut cyles_this_frame = 0;
+
+        while cyles_this_frame < CYCLES_PER_FRAME {
+            let (table, opcode) = fetch(&mut self.cpu.registers, &mut self.mmu);
+            let result = execute(table, opcode, &mut self.cpu, &mut self.mmu);
+
+            match result {
+                Ok(cycles) => {
+                    cyles_this_frame += cycles as usize;
+                }
+                Err(InstructionError::UnknownOpcode(opcode)) => {
+                    error!(
+                        "Unknown opcode: 0x{:02x} skipping. (PC: {:x}",
+                        opcode, self.cpu.registers.pc
+                    );
+                }
+                Err(InstructionError::UnknownOpcodeCB(opcode)) => {
+                    error!(
+                        "Unknown (0xCB) opcode: 0x{:02x} skipping. (PC: {:x}",
+                        opcode, self.cpu.registers.pc
+                    );
+                }
+            }
+        }
     }
 }
 

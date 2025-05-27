@@ -1,15 +1,17 @@
-mod registers;
+pub mod registers;
 
 use registers::Registers;
 
+pub const CPU_CLOCK_SPEED: usize = 4_194_304; // 4.194304 MHz
+
 pub struct Cpu {
-    pub _registers: Registers,
+    pub registers: Registers,
 }
 
 impl Cpu {
     pub fn new() -> Self {
         Self {
-            _registers: Registers::new(),
+            registers: Registers::new(),
         }
     }
 }
