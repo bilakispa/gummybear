@@ -92,7 +92,11 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x7D => ld_byte(cpu, mmu, Register::A, LDByteSource::Register(Register::L)),
         0x7E => ldi_read(cpu, mmu, Register::A, Indirect::HL.into()),
         0x7F => ld_byte(cpu, mmu, Register::A, LDByteSource::Register(Register::A)),
+        0xE0 => ldh_write(cpu, mmu, LDHOffset::Immediate),
+        0xE2 => ldh_write(cpu, mmu, LDHOffset::C),
         0xEA => ldi_write(cpu, mmu, LDIOffset::Immediate, Register::A.into()),
+        0xF0 => ldh_read(cpu, mmu, LDHOffset::Immediate),
+        0xF2 => ldh_read(cpu, mmu, LDHOffset::C),
         0xFA => ldi_read(cpu, mmu, Register::A, LDIOffset::Immediate),
         _ => Err(InstructionError::UnknownOpcode(opcode)),
     }
@@ -221,6 +225,50 @@ fn ldi_write(
         (_, LDIWriteSource::Immediate) => 12,
         _ => 8,
     };
+
+    Ok(cycles)
+}
+
+enum LDHOffset {
+    C,
+    Immediate,
+}
+
+impl std::fmt::Debug for LDHOffset {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            LDHOffset::C => write!(f, "(FF00+C)"),
+            LDHOffset::Immediate => write!(f, "(FF00+u8)"),
+        }
+    }
+}
+
+fn ldh_read(cpu: &mut Cpu, mmu: &mut Mmu, source: LDHOffset) -> Result<u16, InstructionError> {
+    let memory_offset = 0xFF00;
+
+    let (cycles, address) = match source {
+        LDHOffset::C => (8, memory_offset + cpu.registers.bc.c as u16),
+        LDHOffset::Immediate => (12, memory_offset + read_byte_from_pc(cpu, mmu) as u16),
+    };
+
+    cpu.registers.af.a = mmu.read_byte(address);
+
+    info!("LDH A, {:?}", source);
+
+    Ok(cycles)
+}
+
+fn ldh_write(cpu: &mut Cpu, mmu: &mut Mmu, target: LDHOffset) -> Result<u16, InstructionError> {
+    let memory_offset = 0xFF00;
+
+    let (cycles, address) = match target {
+        LDHOffset::C => (8, memory_offset + cpu.registers.bc.c as u16),
+        LDHOffset::Immediate => (12, memory_offset + read_byte_from_pc(cpu, mmu) as u16),
+    };
+
+    mmu.write_byte(address, cpu.registers.af.a);
+
+    info!("LDH {:?}, A", target);
 
     Ok(cycles)
 }
