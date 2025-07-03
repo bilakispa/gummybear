@@ -220,7 +220,7 @@ fn ldi_write(
 
     info!("LD {:?}, {:?}", target, source);
 
-    let cycles = match (&target, &source) {
+    let cycles = match (target, source) {
         (LDIOffset::Immediate, _) => 16,
         (_, LDIWriteSource::Immediate) => 12,
         _ => 8,
