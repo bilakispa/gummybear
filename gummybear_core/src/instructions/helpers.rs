@@ -11,11 +11,39 @@ pub enum Register {
     L,
 }
 
+#[derive(Clone, Copy)]
+pub enum Indirect {
+    BC,
+    DE,
+    HL,
+    HLPlus,
+    HLMinus,
+}
+
+impl std::fmt::Debug for Indirect {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            Indirect::BC => write!(f, "(BC)"),
+            Indirect::DE => write!(f, "(DE)"),
+            Indirect::HL => write!(f, "(HL)"),
+            Indirect::HLPlus => write!(f, "(HL+)"),
+            Indirect::HLMinus => write!(f, "(HL-)"),
+        }
+    }
+}
+
 pub fn read_byte_from_pc(cpu: &mut Cpu, mmu: &mut Mmu) -> u8 {
     let byte = mmu.read_byte(cpu.registers.pc);
     cpu.registers.pc = cpu.registers.pc.wrapping_add(1);
 
     byte
+}
+
+pub fn read_word_from_pc(cpu: &mut Cpu, mmu: &mut Mmu) -> u16 {
+    let word = mmu.read_word(cpu.registers.pc);
+    cpu.registers.pc = cpu.registers.pc.wrapping_add(2);
+
+    word
 }
 
 pub fn load_from_register(cpu: &mut Cpu, register: Register) -> u8 {
@@ -40,4 +68,20 @@ pub fn store_to_register(cpu: &mut Cpu, register: Register, value: u8) {
         Register::H => cpu.registers.hl.h = value,
         Register::L => cpu.registers.hl.l = value,
     }
+}
+
+pub fn get_indirect_address(cpu: &mut Cpu, indirect: Indirect) -> u16 {
+    let address = match indirect {
+        Indirect::BC => cpu.registers.bc.into(),
+        Indirect::DE => cpu.registers.de.into(),
+        Indirect::HL | Indirect::HLPlus | Indirect::HLMinus => cpu.registers.hl.into(),
+    };
+
+    match indirect {
+        Indirect::HLPlus => cpu.registers.hl += 1,
+        Indirect::HLMinus => cpu.registers.hl -= 1,
+        _ => {}
+    }
+
+    address
 }

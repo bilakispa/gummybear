@@ -3,19 +3,31 @@ use log::info;
 use crate::{cpu::Cpu, mmu::Mmu};
 
 use super::{
-    helpers::{load_from_register, read_byte_from_pc, store_to_register, Register},
+    helpers::{
+        get_indirect_address, load_from_register, read_byte_from_pc, read_word_from_pc,
+        store_to_register, Indirect, Register,
+    },
     InstructionError,
 };
 
 pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
     match opcode {
         0x00 => nop(),
+        0x02 => ldi_write(cpu, mmu, Indirect::BC.into(), Register::A.into()),
         0x06 => ld_byte(cpu, mmu, Register::B, LDByteSource::Immediate),
+        0x0A => ldi_read(cpu, mmu, Register::A, Indirect::BC.into()),
         0x0E => ld_byte(cpu, mmu, Register::C, LDByteSource::Immediate),
+        0x12 => ldi_write(cpu, mmu, Indirect::DE.into(), Register::A.into()),
         0x16 => ld_byte(cpu, mmu, Register::D, LDByteSource::Immediate),
+        0x1A => ldi_read(cpu, mmu, Register::A, Indirect::DE.into()),
         0x1E => ld_byte(cpu, mmu, Register::E, LDByteSource::Immediate),
+        0x22 => ldi_write(cpu, mmu, Indirect::HLPlus.into(), Register::A.into()),
         0x26 => ld_byte(cpu, mmu, Register::H, LDByteSource::Immediate),
+        0x2A => ldi_read(cpu, mmu, Register::A, Indirect::HLPlus.into()),
         0x2E => ld_byte(cpu, mmu, Register::L, LDByteSource::Immediate),
+        0x32 => ldi_write(cpu, mmu, Indirect::HLMinus.into(), Register::A.into()),
+        0x36 => ldi_write(cpu, mmu, Indirect::HL.into(), LDIWriteSource::Immediate),
+        0x3A => ldi_read(cpu, mmu, Register::A, Indirect::HLMinus.into()),
         0x3E => ld_byte(cpu, mmu, Register::A, LDByteSource::Immediate),
         0x40 => ld_byte(cpu, mmu, Register::B, LDByteSource::Register(Register::B)),
         0x41 => ld_byte(cpu, mmu, Register::B, LDByteSource::Register(Register::C)),
@@ -23,6 +35,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x43 => ld_byte(cpu, mmu, Register::B, LDByteSource::Register(Register::E)),
         0x44 => ld_byte(cpu, mmu, Register::B, LDByteSource::Register(Register::H)),
         0x45 => ld_byte(cpu, mmu, Register::B, LDByteSource::Register(Register::L)),
+        0x46 => ldi_read(cpu, mmu, Register::B, Indirect::HL.into()),
         0x47 => ld_byte(cpu, mmu, Register::B, LDByteSource::Register(Register::A)),
         0x48 => ld_byte(cpu, mmu, Register::C, LDByteSource::Register(Register::B)),
         0x49 => ld_byte(cpu, mmu, Register::C, LDByteSource::Register(Register::C)),
@@ -30,6 +43,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x4B => ld_byte(cpu, mmu, Register::C, LDByteSource::Register(Register::E)),
         0x4C => ld_byte(cpu, mmu, Register::C, LDByteSource::Register(Register::H)),
         0x4D => ld_byte(cpu, mmu, Register::C, LDByteSource::Register(Register::L)),
+        0x4E => ldi_read(cpu, mmu, Register::C, Indirect::HL.into()),
         0x4F => ld_byte(cpu, mmu, Register::C, LDByteSource::Register(Register::A)),
         0x50 => ld_byte(cpu, mmu, Register::D, LDByteSource::Register(Register::B)),
         0x51 => ld_byte(cpu, mmu, Register::D, LDByteSource::Register(Register::C)),
@@ -37,6 +51,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x53 => ld_byte(cpu, mmu, Register::D, LDByteSource::Register(Register::E)),
         0x54 => ld_byte(cpu, mmu, Register::D, LDByteSource::Register(Register::H)),
         0x55 => ld_byte(cpu, mmu, Register::D, LDByteSource::Register(Register::L)),
+        0x56 => ldi_read(cpu, mmu, Register::D, Indirect::HL.into()),
         0x57 => ld_byte(cpu, mmu, Register::D, LDByteSource::Register(Register::A)),
         0x58 => ld_byte(cpu, mmu, Register::E, LDByteSource::Register(Register::B)),
         0x59 => ld_byte(cpu, mmu, Register::E, LDByteSource::Register(Register::C)),
@@ -44,6 +59,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x5B => ld_byte(cpu, mmu, Register::E, LDByteSource::Register(Register::E)),
         0x5C => ld_byte(cpu, mmu, Register::E, LDByteSource::Register(Register::H)),
         0x5D => ld_byte(cpu, mmu, Register::E, LDByteSource::Register(Register::L)),
+        0x5E => ldi_read(cpu, mmu, Register::E, Indirect::HL.into()),
         0x5F => ld_byte(cpu, mmu, Register::E, LDByteSource::Register(Register::A)),
         0x60 => ld_byte(cpu, mmu, Register::H, LDByteSource::Register(Register::B)),
         0x61 => ld_byte(cpu, mmu, Register::H, LDByteSource::Register(Register::C)),
@@ -51,6 +67,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x63 => ld_byte(cpu, mmu, Register::H, LDByteSource::Register(Register::E)),
         0x64 => ld_byte(cpu, mmu, Register::H, LDByteSource::Register(Register::H)),
         0x65 => ld_byte(cpu, mmu, Register::H, LDByteSource::Register(Register::L)),
+        0x66 => ldi_read(cpu, mmu, Register::H, Indirect::HL.into()),
         0x67 => ld_byte(cpu, mmu, Register::H, LDByteSource::Register(Register::A)),
         0x68 => ld_byte(cpu, mmu, Register::L, LDByteSource::Register(Register::B)),
         0x69 => ld_byte(cpu, mmu, Register::L, LDByteSource::Register(Register::C)),
@@ -58,14 +75,25 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x6B => ld_byte(cpu, mmu, Register::L, LDByteSource::Register(Register::E)),
         0x6C => ld_byte(cpu, mmu, Register::L, LDByteSource::Register(Register::H)),
         0x6D => ld_byte(cpu, mmu, Register::L, LDByteSource::Register(Register::L)),
+        0x6E => ldi_read(cpu, mmu, Register::L, Indirect::HL.into()),
         0x6F => ld_byte(cpu, mmu, Register::L, LDByteSource::Register(Register::A)),
+        0x70 => ldi_write(cpu, mmu, Indirect::HL.into(), Register::B.into()),
+        0x71 => ldi_write(cpu, mmu, Indirect::HL.into(), Register::C.into()),
+        0x72 => ldi_write(cpu, mmu, Indirect::HL.into(), Register::D.into()),
+        0x73 => ldi_write(cpu, mmu, Indirect::HL.into(), Register::E.into()),
+        0x74 => ldi_write(cpu, mmu, Indirect::HL.into(), Register::H.into()),
+        0x75 => ldi_write(cpu, mmu, Indirect::HL.into(), Register::L.into()),
+        0x77 => ldi_write(cpu, mmu, Indirect::HL.into(), Register::A.into()),
         0x78 => ld_byte(cpu, mmu, Register::A, LDByteSource::Register(Register::B)),
         0x79 => ld_byte(cpu, mmu, Register::A, LDByteSource::Register(Register::C)),
         0x7A => ld_byte(cpu, mmu, Register::A, LDByteSource::Register(Register::D)),
         0x7B => ld_byte(cpu, mmu, Register::A, LDByteSource::Register(Register::E)),
         0x7C => ld_byte(cpu, mmu, Register::A, LDByteSource::Register(Register::H)),
         0x7D => ld_byte(cpu, mmu, Register::A, LDByteSource::Register(Register::L)),
+        0x7E => ldi_read(cpu, mmu, Register::A, Indirect::HL.into()),
         0x7F => ld_byte(cpu, mmu, Register::A, LDByteSource::Register(Register::A)),
+        0xEA => ldi_write(cpu, mmu, LDIOffset::Immediate, Register::A.into()),
+        0xFA => ldi_read(cpu, mmu, Register::A, LDIOffset::Immediate),
         _ => Err(InstructionError::UnknownOpcode(opcode)),
     }
 }
@@ -104,6 +132,95 @@ fn ld_byte(
     store_to_register(cpu, target, value);
 
     info!("LD {:?}, {:?}", target, source);
+
+    Ok(cycles)
+}
+
+enum LDIOffset {
+    Indirect(Indirect),
+    Immediate,
+}
+
+impl std::fmt::Debug for LDIOffset {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            LDIOffset::Indirect(indirect) => write!(f, "{:?}", indirect),
+            LDIOffset::Immediate => write!(f, "(u16)"),
+        }
+    }
+}
+
+impl From<Indirect> for LDIOffset {
+    fn from(indirect: Indirect) -> Self {
+        LDIOffset::Indirect(indirect)
+    }
+}
+
+fn ldi_read(
+    cpu: &mut Cpu,
+    mmu: &mut Mmu,
+    target: Register,
+    source: LDIOffset,
+) -> Result<u16, InstructionError> {
+    let (cycles, address) = match source {
+        LDIOffset::Indirect(indirect) => (8, get_indirect_address(cpu, indirect)),
+        LDIOffset::Immediate => (16, read_word_from_pc(cpu, mmu)),
+    };
+
+    let value = mmu.read_byte(address);
+
+    store_to_register(cpu, target, value);
+
+    info!("LD {:?}, {:?}", target, source);
+
+    Ok(cycles)
+}
+
+enum LDIWriteSource {
+    Register(Register),
+    Immediate,
+}
+
+impl std::fmt::Debug for LDIWriteSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            LDIWriteSource::Register(register) => write!(f, "{:?}", register),
+            LDIWriteSource::Immediate => write!(f, "u8"),
+        }
+    }
+}
+
+impl From<Register> for LDIWriteSource {
+    fn from(register: Register) -> Self {
+        LDIWriteSource::Register(register)
+    }
+}
+
+fn ldi_write(
+    cpu: &mut Cpu,
+    mmu: &mut Mmu,
+    target: LDIOffset,
+    source: LDIWriteSource,
+) -> Result<u16, InstructionError> {
+    let address = match target {
+        LDIOffset::Indirect(indirect) => get_indirect_address(cpu, indirect),
+        LDIOffset::Immediate => read_word_from_pc(cpu, mmu),
+    };
+
+    let value = match source {
+        LDIWriteSource::Register(register) => load_from_register(cpu, register),
+        LDIWriteSource::Immediate => read_byte_from_pc(cpu, mmu),
+    };
+
+    mmu.write_byte(address, value);
+
+    info!("LD {:?}, {:?}", target, source);
+
+    let cycles = match (&target, &source) {
+        (LDIOffset::Immediate, _) => 16,
+        (_, LDIWriteSource::Immediate) => 12,
+        _ => 8,
+    };
 
     Ok(cycles)
 }
