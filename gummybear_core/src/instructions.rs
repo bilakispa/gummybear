@@ -2,10 +2,8 @@ mod basic_instructions;
 mod cb_instructions;
 mod helpers;
 
-use crate::{
-    cpu::{registers::Registers, Cpu},
-    mmu::Mmu,
-};
+use crate::{cpu::Cpu, mmu::Mmu};
+
 use helpers::read_byte_from_pc;
 
 #[derive(Debug)]
@@ -19,13 +17,13 @@ pub enum InstructionError {
     UnknownOpcodeCB(u8),
 }
 
-pub fn fetch(registers: &mut Registers, mmu: &mut Mmu) -> (OpcodeTable, u8) {
+pub fn fetch(cpu: &mut Cpu, mmu: &mut Mmu) -> (OpcodeTable, u8) {
     let mut table = OpcodeTable::Basic;
-    let mut opcode = read_byte_from_pc(registers, mmu);
+    let mut opcode = read_byte_from_pc(cpu, mmu);
 
     if opcode == 0xCB {
         table = OpcodeTable::CB;
-        opcode = read_byte_from_pc(registers, mmu);
+        opcode = read_byte_from_pc(cpu, mmu);
     }
 
     (table, opcode)

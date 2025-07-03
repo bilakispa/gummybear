@@ -55,7 +55,7 @@ impl Core {
         let mut cyles_this_frame = 0;
 
         while cyles_this_frame < CYCLES_PER_FRAME {
-            let (table, opcode) = fetch(&mut self.cpu.registers, &mut self.mmu);
+            let (table, opcode) = fetch(&mut self.cpu, &mut self.mmu);
             let result = execute(table, opcode, &mut self.cpu, &mut self.mmu);
 
             match result {

@@ -34,10 +34,10 @@ impl Mmu {
     }
 
     pub fn read_word(&self, address: u16) -> u16 {
-        let high_byte = self.read_byte(address);
-        let low_byte = self.read_byte(address + 1);
+        let low = self.read_byte(address);
+        let high = self.read_byte(address.wrapping_add(1));
 
-        ((high_byte as u16) << 8) | (low_byte as u16)
+        u16::from_le_bytes([low, high])
     }
 
     pub fn write_byte(&mut self, address: u16, value: u8) {
@@ -58,10 +58,9 @@ impl Mmu {
     }
 
     pub fn write_word(&mut self, address: u16, value: u16) {
-        let high_byte = (value >> 8) as u8;
-        let low_byte = (value & 0xFF) as u8;
+        let [low, high] = value.to_le_bytes();
 
-        self.write_byte(address, high_byte);
-        self.write_byte(address + 1, low_byte);
+        self.write_byte(address, low);
+        self.write_byte(address.wrapping_add(1), high);
     }
 }
