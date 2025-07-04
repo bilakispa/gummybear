@@ -5,7 +5,7 @@ use crate::{cpu::Cpu, mmu::Mmu};
 use super::{
     helpers::{
         get_indirect_address, load_from_register, read_byte_from_pc, read_word_from_pc,
-        store_to_register, Indirect, Register,
+        store_to_register, store_to_word_register, Indirect, Register, WordRegister,
     },
     InstructionError,
 };
@@ -13,18 +13,23 @@ use super::{
 pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
     match opcode {
         0x00 => nop(),
+        0x01 => ld_word(cpu, mmu, WordRegister::BC.into(), LDWordSource::Immediate),
         0x02 => ldi_write(cpu, mmu, Indirect::BC.into(), Register::A.into()),
         0x06 => ld_byte(cpu, mmu, Register::B, LDByteSource::Immediate),
+        0x08 => ld_word(cpu, mmu, LDWordTarget::Immediate, LDWordSource::SP),
         0x0A => ldi_read(cpu, mmu, Register::A, Indirect::BC.into()),
         0x0E => ld_byte(cpu, mmu, Register::C, LDByteSource::Immediate),
+        0x11 => ld_word(cpu, mmu, WordRegister::DE.into(), LDWordSource::Immediate),
         0x12 => ldi_write(cpu, mmu, Indirect::DE.into(), Register::A.into()),
         0x16 => ld_byte(cpu, mmu, Register::D, LDByteSource::Immediate),
         0x1A => ldi_read(cpu, mmu, Register::A, Indirect::DE.into()),
         0x1E => ld_byte(cpu, mmu, Register::E, LDByteSource::Immediate),
+        0x21 => ld_word(cpu, mmu, WordRegister::HL.into(), LDWordSource::Immediate),
         0x22 => ldi_write(cpu, mmu, Indirect::HLPlus.into(), Register::A.into()),
         0x26 => ld_byte(cpu, mmu, Register::H, LDByteSource::Immediate),
         0x2A => ldi_read(cpu, mmu, Register::A, Indirect::HLPlus.into()),
         0x2E => ld_byte(cpu, mmu, Register::L, LDByteSource::Immediate),
+        0x31 => ld_word(cpu, mmu, WordRegister::SP.into(), LDWordSource::Immediate),
         0x32 => ldi_write(cpu, mmu, Indirect::HLMinus.into(), Register::A.into()),
         0x36 => ldi_write(cpu, mmu, Indirect::HL.into(), LDIWriteSource::Immediate),
         0x3A => ldi_read(cpu, mmu, Register::A, Indirect::HLMinus.into()),
@@ -97,6 +102,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0xEA => ldi_write(cpu, mmu, LDIOffset::Immediate, Register::A.into()),
         0xF0 => ldh_read(cpu, mmu, LDHOffset::Immediate),
         0xF2 => ldh_read(cpu, mmu, LDHOffset::C),
+        0xF9 => ld_word(cpu, mmu, WordRegister::SP.into(), LDWordSource::HL),
         0xFA => ldi_read(cpu, mmu, Register::A, LDIOffset::Immediate),
         _ => Err(InstructionError::UnknownOpcode(opcode)),
     }
@@ -269,6 +275,69 @@ fn ldh_write(cpu: &mut Cpu, mmu: &mut Mmu, target: LDHOffset) -> Result<u16, Ins
     mmu.write_byte(address, cpu.registers.af.a);
 
     info!("LDH {:?}, A", target);
+
+    Ok(cycles)
+}
+
+enum LDWordTarget {
+    WordRegister(WordRegister),
+    Immediate,
+}
+
+impl std::fmt::Debug for LDWordTarget {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            LDWordTarget::WordRegister(word_register) => write!(f, "{:?}", word_register),
+            LDWordTarget::Immediate => write!(f, "(u16)"),
+        }
+    }
+}
+
+impl From<WordRegister> for LDWordTarget {
+    fn from(word_register: WordRegister) -> Self {
+        LDWordTarget::WordRegister(word_register)
+    }
+}
+
+enum LDWordSource {
+    HL,
+    SP,
+    Immediate,
+}
+
+impl std::fmt::Debug for LDWordSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            LDWordSource::HL => write!(f, "HL"),
+            LDWordSource::SP => write!(f, "SP"),
+            LDWordSource::Immediate => write!(f, "u16"),
+        }
+    }
+}
+
+fn ld_word(
+    cpu: &mut Cpu,
+    mmu: &mut Mmu,
+    target: LDWordTarget,
+    source: LDWordSource,
+) -> Result<u16, InstructionError> {
+    let (cycles, value) = match source {
+        LDWordSource::HL => (8, cpu.registers.hl.into()),
+        LDWordSource::SP => (20, cpu.registers.sp),
+        LDWordSource::Immediate => (16, read_word_from_pc(cpu, mmu)),
+    };
+
+    match target {
+        LDWordTarget::WordRegister(word_register) => {
+            store_to_word_register(cpu, word_register, value);
+        }
+        LDWordTarget::Immediate => {
+            let address = read_word_from_pc(cpu, mmu);
+            mmu.write_word(address, value);
+        }
+    };
+
+    info!("LD {:?}, {:?}", target, source);
 
     Ok(cycles)
 }

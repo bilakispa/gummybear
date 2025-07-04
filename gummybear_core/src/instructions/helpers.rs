@@ -32,6 +32,14 @@ impl std::fmt::Debug for Indirect {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub enum WordRegister {
+    BC,
+    DE,
+    HL,
+    SP,
+}
+
 pub fn read_byte_from_pc(cpu: &mut Cpu, mmu: &mut Mmu) -> u8 {
     let byte = mmu.read_byte(cpu.registers.pc);
     cpu.registers.pc = cpu.registers.pc.wrapping_add(1);
@@ -67,6 +75,24 @@ pub fn store_to_register(cpu: &mut Cpu, register: Register, value: u8) {
         Register::E => cpu.registers.de.e = value,
         Register::H => cpu.registers.hl.h = value,
         Register::L => cpu.registers.hl.l = value,
+    }
+}
+
+pub fn load_from_word_register(cpu: &mut Cpu, word_register: WordRegister) -> u16 {
+    match word_register {
+        WordRegister::BC => cpu.registers.bc.into(),
+        WordRegister::DE => cpu.registers.de.into(),
+        WordRegister::HL => cpu.registers.hl.into(),
+        WordRegister::SP => cpu.registers.sp,
+    }
+}
+
+pub fn store_to_word_register(cpu: &mut Cpu, word_register: WordRegister, value: u16) {
+    match word_register {
+        WordRegister::BC => cpu.registers.bc = value.into(),
+        WordRegister::DE => cpu.registers.de = value.into(),
+        WordRegister::HL => cpu.registers.hl = value.into(),
+        WordRegister::SP => cpu.registers.sp = value,
     }
 }
 
