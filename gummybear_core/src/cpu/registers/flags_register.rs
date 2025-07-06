@@ -29,6 +29,10 @@ impl FlagsRegister {
         }
     }
 
+    pub fn check_zero(&mut self, value: u8) {
+        self.z = value == 0;
+    }
+
     pub fn check_half_carry_add(&mut self, lhs: u8, rhs: u8) {
         self.h = (lhs & 0xF) + (rhs & 0xF) > 0xF;
     }

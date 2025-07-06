@@ -400,8 +400,8 @@ fn inc_byte(cpu: &mut Cpu, mmu: &mut Mmu, target: IncDecTarget) -> Result<u16, I
         IncDecTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
 
-    cpu.registers.af.f.z = result == 0;
     cpu.registers.af.f.n = false;
+    cpu.registers.af.f.check_zero(result);
     cpu.registers.af.f.check_half_carry_add(value, 1);
 
     info!("INC {:?}", target);
@@ -422,8 +422,8 @@ fn dec_byte(cpu: &mut Cpu, mmu: &mut Mmu, target: IncDecTarget) -> Result<u16, I
         IncDecTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
 
-    cpu.registers.af.f.z = result == 0;
     cpu.registers.af.f.n = true;
+    cpu.registers.af.f.check_zero(result);
     cpu.registers.af.f.check_half_carry_sub(value, 1);
 
     info!("DEC {:?}", target);
