@@ -4,8 +4,9 @@ use crate::{cpu::Cpu, mmu::Mmu};
 
 use super::{
     helpers::{
-        get_indirect_address, load_from_register, read_byte_from_pc, read_word_from_pc,
-        store_to_register, store_to_word_register, Indirect, Register, WordRegister,
+        get_indirect_address, load_from_register, load_from_word_register, read_byte_from_pc,
+        read_word_from_pc, store_to_register, store_to_word_register, Indirect, Register,
+        WordRegister,
     },
     InstructionError,
 };
@@ -15,24 +16,48 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x00 => nop(),
         0x01 => ld_word(cpu, mmu, WordRegister::BC.into(), LDWordSource::Immediate),
         0x02 => ldi_write(cpu, mmu, Indirect::BC.into(), Register::A.into()),
+        0x03 => inc_word(cpu, WordRegister::BC),
+        0x04 => inc_byte(cpu, mmu, Register::B.into()),
+        0x05 => dec_byte(cpu, mmu, Register::B.into()),
         0x06 => ld_byte(cpu, mmu, Register::B, LDByteSource::Immediate),
         0x08 => ld_word(cpu, mmu, LDWordTarget::Immediate, LDWordSource::SP),
         0x0A => ldi_read(cpu, mmu, Register::A, Indirect::BC.into()),
+        0x0B => dec_word(cpu, WordRegister::BC),
+        0x0C => inc_byte(cpu, mmu, Register::C.into()),
+        0x0D => dec_byte(cpu, mmu, Register::C.into()),
         0x0E => ld_byte(cpu, mmu, Register::C, LDByteSource::Immediate),
         0x11 => ld_word(cpu, mmu, WordRegister::DE.into(), LDWordSource::Immediate),
         0x12 => ldi_write(cpu, mmu, Indirect::DE.into(), Register::A.into()),
+        0x13 => inc_word(cpu, WordRegister::DE),
+        0x14 => inc_byte(cpu, mmu, Register::D.into()),
+        0x15 => dec_byte(cpu, mmu, Register::D.into()),
         0x16 => ld_byte(cpu, mmu, Register::D, LDByteSource::Immediate),
         0x1A => ldi_read(cpu, mmu, Register::A, Indirect::DE.into()),
+        0x1B => dec_word(cpu, WordRegister::DE),
+        0x1C => inc_byte(cpu, mmu, Register::E.into()),
+        0x1D => dec_byte(cpu, mmu, Register::E.into()),
         0x1E => ld_byte(cpu, mmu, Register::E, LDByteSource::Immediate),
         0x21 => ld_word(cpu, mmu, WordRegister::HL.into(), LDWordSource::Immediate),
         0x22 => ldi_write(cpu, mmu, Indirect::HLPlus.into(), Register::A.into()),
+        0x23 => inc_word(cpu, WordRegister::HL),
+        0x24 => inc_byte(cpu, mmu, Register::H.into()),
+        0x25 => dec_byte(cpu, mmu, Register::H.into()),
         0x26 => ld_byte(cpu, mmu, Register::H, LDByteSource::Immediate),
         0x2A => ldi_read(cpu, mmu, Register::A, Indirect::HLPlus.into()),
+        0x2B => dec_word(cpu, WordRegister::HL),
+        0x2C => inc_byte(cpu, mmu, Register::L.into()),
+        0x2D => dec_byte(cpu, mmu, Register::L.into()),
         0x2E => ld_byte(cpu, mmu, Register::L, LDByteSource::Immediate),
         0x31 => ld_word(cpu, mmu, WordRegister::SP.into(), LDWordSource::Immediate),
         0x32 => ldi_write(cpu, mmu, Indirect::HLMinus.into(), Register::A.into()),
+        0x33 => inc_word(cpu, WordRegister::SP),
+        0x34 => inc_byte(cpu, mmu, IncDecTarget::HLIndirect),
+        0x35 => dec_byte(cpu, mmu, IncDecTarget::HLIndirect),
         0x36 => ldi_write(cpu, mmu, Indirect::HL.into(), LDIWriteSource::Immediate),
         0x3A => ldi_read(cpu, mmu, Register::A, Indirect::HLMinus.into()),
+        0x3B => dec_word(cpu, WordRegister::SP),
+        0x3C => inc_byte(cpu, mmu, Register::A.into()),
+        0x3D => dec_byte(cpu, mmu, Register::A.into()),
         0x3E => ld_byte(cpu, mmu, Register::A, LDByteSource::Immediate),
         0x40 => ld_byte(cpu, mmu, Register::B, LDByteSource::Register(Register::B)),
         0x41 => ld_byte(cpu, mmu, Register::B, LDByteSource::Register(Register::C)),
@@ -340,4 +365,92 @@ fn ld_word(
     info!("LD {:?}, {:?}", target, source);
 
     Ok(cycles)
+}
+
+enum IncDecTarget {
+    Register(Register),
+    HLIndirect,
+}
+
+impl std::fmt::Debug for IncDecTarget {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            IncDecTarget::Register(register) => write!(f, "{:?}", register),
+            IncDecTarget::HLIndirect => write!(f, "(HL)"),
+        }
+    }
+}
+
+impl From<Register> for IncDecTarget {
+    fn from(register: Register) -> Self {
+        IncDecTarget::Register(register)
+    }
+}
+
+fn inc_byte(cpu: &mut Cpu, mmu: &mut Mmu, target: IncDecTarget) -> Result<u16, InstructionError> {
+    let (cycles, value) = match target {
+        IncDecTarget::Register(register) => (4, load_from_register(cpu, register)),
+        IncDecTarget::HLIndirect => (12, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+    };
+
+    let result = value.wrapping_add(1);
+
+    match target {
+        IncDecTarget::Register(register) => store_to_register(cpu, register, result),
+        IncDecTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
+    }
+
+    cpu.registers.af.f.z = result == 0;
+    cpu.registers.af.f.n = false;
+    cpu.registers.af.f.check_half_carry_add(value, 1);
+
+    info!("INC {:?}", target);
+
+    Ok(cycles)
+}
+
+fn dec_byte(cpu: &mut Cpu, mmu: &mut Mmu, target: IncDecTarget) -> Result<u16, InstructionError> {
+    let (cycles, value) = match target {
+        IncDecTarget::Register(register) => (4, load_from_register(cpu, register)),
+        IncDecTarget::HLIndirect => (12, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+    };
+
+    let result = value.wrapping_sub(1);
+
+    match target {
+        IncDecTarget::Register(register) => store_to_register(cpu, register, result),
+        IncDecTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
+    }
+
+    cpu.registers.af.f.z = result == 0;
+    cpu.registers.af.f.n = true;
+    cpu.registers.af.f.check_half_carry_sub(value, 1);
+
+    info!("DEC {:?}", target);
+
+    Ok(cycles)
+}
+
+fn inc_word(cpu: &mut Cpu, target: WordRegister) -> Result<u16, InstructionError> {
+    let value = load_from_word_register(cpu, target);
+
+    let result = value.wrapping_add(1);
+
+    store_to_word_register(cpu, target, result);
+
+    info!("INC {:?}", target);
+
+    Ok(8)
+}
+
+fn dec_word(cpu: &mut Cpu, target: WordRegister) -> Result<u16, InstructionError> {
+    let value = load_from_word_register(cpu, target);
+
+    let result = value.wrapping_sub(1);
+
+    store_to_word_register(cpu, target, result);
+
+    info!("DEC {:?}", target);
+
+    Ok(8)
 }

@@ -28,6 +28,14 @@ impl FlagsRegister {
             c: false,
         }
     }
+
+    pub fn check_half_carry_add(&mut self, lhs: u8, rhs: u8) {
+        self.h = (lhs & 0xF) + (rhs & 0xF) > 0xF;
+    }
+
+    pub fn check_half_carry_sub(&mut self, lhs: u8, rhs: u8) {
+        self.h = (lhs & 0xF) < (rhs & 0xF);
+    }
 }
 
 impl Default for FlagsRegister {
