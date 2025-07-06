@@ -154,17 +154,53 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x9D => sbc(cpu, mmu, Register::L.into()),
         0x9E => sbc(cpu, mmu, ArithmeticSource::HLIndirect),
         0x9F => sbc(cpu, mmu, Register::A.into()),
+        0xA0 => and(cpu, mmu, Register::B.into()),
+        0xA1 => and(cpu, mmu, Register::C.into()),
+        0xA2 => and(cpu, mmu, Register::D.into()),
+        0xA3 => and(cpu, mmu, Register::E.into()),
+        0xA4 => and(cpu, mmu, Register::H.into()),
+        0xA5 => and(cpu, mmu, Register::L.into()),
+        0xA6 => and(cpu, mmu, ArithmeticSource::HLIndirect),
+        0xA7 => and(cpu, mmu, Register::A.into()),
+        0xA8 => xor(cpu, mmu, Register::B.into()),
+        0xA9 => xor(cpu, mmu, Register::C.into()),
+        0xAA => xor(cpu, mmu, Register::D.into()),
+        0xAB => xor(cpu, mmu, Register::E.into()),
+        0xAC => xor(cpu, mmu, Register::H.into()),
+        0xAD => xor(cpu, mmu, Register::L.into()),
+        0xAE => xor(cpu, mmu, ArithmeticSource::HLIndirect),
+        0xAF => xor(cpu, mmu, Register::A.into()),
+        0xB0 => or(cpu, mmu, Register::B.into()),
+        0xB1 => or(cpu, mmu, Register::C.into()),
+        0xB2 => or(cpu, mmu, Register::D.into()),
+        0xB3 => or(cpu, mmu, Register::E.into()),
+        0xB4 => or(cpu, mmu, Register::H.into()),
+        0xB5 => or(cpu, mmu, Register::L.into()),
+        0xB6 => or(cpu, mmu, ArithmeticSource::HLIndirect),
+        0xB7 => or(cpu, mmu, Register::A.into()),
+        0xB8 => cp(cpu, mmu, Register::B.into()),
+        0xB9 => cp(cpu, mmu, Register::C.into()),
+        0xBA => cp(cpu, mmu, Register::D.into()),
+        0xBB => cp(cpu, mmu, Register::E.into()),
+        0xBC => cp(cpu, mmu, Register::H.into()),
+        0xBD => cp(cpu, mmu, Register::L.into()),
+        0xBE => cp(cpu, mmu, ArithmeticSource::HLIndirect),
+        0xBF => cp(cpu, mmu, Register::A.into()),
         0xC6 => add(cpu, mmu, ArithmeticSource::Immediate),
         0xCE => adc(cpu, mmu, ArithmeticSource::Immediate),
         0xD6 => sub(cpu, mmu, ArithmeticSource::Immediate),
         0xDE => sbc(cpu, mmu, ArithmeticSource::Immediate),
         0xE0 => ldh_write(cpu, mmu, LDHOffset::Immediate),
         0xE2 => ldh_write(cpu, mmu, LDHOffset::C),
+        0xE6 => and(cpu, mmu, ArithmeticSource::Immediate),
         0xEA => ldi_write(cpu, mmu, LDIOffset::Immediate, Register::A.into()),
+        0xEE => xor(cpu, mmu, ArithmeticSource::Immediate),
         0xF0 => ldh_read(cpu, mmu, LDHOffset::Immediate),
         0xF2 => ldh_read(cpu, mmu, LDHOffset::C),
+        0xF6 => or(cpu, mmu, ArithmeticSource::Immediate),
         0xF9 => ld_word(cpu, mmu, WordRegister::SP.into(), LDWordSource::HL),
         0xFA => ldi_read(cpu, mmu, Register::A, LDIOffset::Immediate),
+        0xFE => cp(cpu, mmu, ArithmeticSource::Immediate),
         _ => Err(InstructionError::UnknownOpcode(opcode)),
     }
 }
@@ -611,6 +647,92 @@ fn sbc(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, In
     cpu.registers.af.a = result;
 
     info!("SBC A, {:?}", source);
+
+    Ok(cycles)
+}
+
+fn and(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    let (cycles, value) = match source {
+        ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
+        ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
+        ArithmeticSource::HLIndirect => (8, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+    };
+
+    let result = cpu.registers.af.a & value;
+
+    let flags = &mut cpu.registers.af.f;
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = true;
+    flags.c = false;
+
+    cpu.registers.af.a = result;
+
+    info!("AND A, {:?}", source);
+
+    Ok(cycles)
+}
+
+fn xor(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    let (cycles, value) = match source {
+        ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
+        ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
+        ArithmeticSource::HLIndirect => (8, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+    };
+
+    let result = cpu.registers.af.a ^ value;
+
+    let flags = &mut cpu.registers.af.f;
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = false;
+    flags.c = false;
+
+    cpu.registers.af.a = result;
+
+    info!("XOR A, {:?}", source);
+
+    Ok(cycles)
+}
+
+fn or(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    let (cycles, value) = match source {
+        ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
+        ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
+        ArithmeticSource::HLIndirect => (8, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+    };
+
+    let result = cpu.registers.af.a | value;
+
+    let flags = &mut cpu.registers.af.f;
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = false;
+    flags.c = false;
+
+    cpu.registers.af.a = result;
+
+    info!("OR A, {:?}", source);
+
+    Ok(cycles)
+}
+
+fn cp(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    let (cycles, value) = match source {
+        ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
+        ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
+        ArithmeticSource::HLIndirect => (8, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+    };
+
+    let (result, borrow) = cpu.registers.af.a.overflowing_sub(value);
+
+    let flags = &mut cpu.registers.af.f;
+    flags.n = true;
+    flags.check_zero(result);
+    flags.check_half_carry_sub(cpu.registers.af.a, value);
+    flags.c = borrow;
+
+    info!("CP A, {:?}", source);
 
     Ok(cycles)
 }
