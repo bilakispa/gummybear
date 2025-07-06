@@ -37,8 +37,16 @@ impl FlagsRegister {
         self.h = (lhs & 0xF) + (rhs & 0xF) > 0xF;
     }
 
+    pub fn check_half_carry_add_with_carry(&mut self, lhs: u8, rhs: u8, carry: u8) {
+        self.h = (lhs & 0xF) + (rhs & 0xF) + carry > 0xF;
+    }
+
     pub fn check_half_carry_sub(&mut self, lhs: u8, rhs: u8) {
         self.h = (lhs & 0xF) < (rhs & 0xF);
+    }
+
+    pub fn check_half_carry_sub_with_borrow(&mut self, lhs: u8, rhs: u8, borrow: u8) {
+        self.h = (lhs & 0xF) < (rhs & 0xF) + borrow;
     }
 }
 

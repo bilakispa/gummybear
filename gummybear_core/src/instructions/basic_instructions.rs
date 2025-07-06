@@ -122,6 +122,42 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x7D => ld_byte(cpu, mmu, Register::A, Register::L.into()),
         0x7E => ldi_read(cpu, mmu, Register::A, Indirect::HL.into()),
         0x7F => ld_byte(cpu, mmu, Register::A, Register::A.into()),
+        0x80 => add(cpu, mmu, Register::B.into()),
+        0x81 => add(cpu, mmu, Register::C.into()),
+        0x82 => add(cpu, mmu, Register::D.into()),
+        0x83 => add(cpu, mmu, Register::E.into()),
+        0x84 => add(cpu, mmu, Register::H.into()),
+        0x85 => add(cpu, mmu, Register::L.into()),
+        0x86 => add(cpu, mmu, ArithmeticSource::HLIndirect),
+        0x87 => add(cpu, mmu, Register::A.into()),
+        0x88 => adc(cpu, mmu, Register::B.into()),
+        0x89 => adc(cpu, mmu, Register::C.into()),
+        0x8A => adc(cpu, mmu, Register::D.into()),
+        0x8B => adc(cpu, mmu, Register::E.into()),
+        0x8C => adc(cpu, mmu, Register::H.into()),
+        0x8D => adc(cpu, mmu, Register::L.into()),
+        0x8E => adc(cpu, mmu, ArithmeticSource::HLIndirect),
+        0x8F => adc(cpu, mmu, Register::A.into()),
+        0x90 => sub(cpu, mmu, Register::B.into()),
+        0x91 => sub(cpu, mmu, Register::C.into()),
+        0x92 => sub(cpu, mmu, Register::D.into()),
+        0x93 => sub(cpu, mmu, Register::E.into()),
+        0x94 => sub(cpu, mmu, Register::H.into()),
+        0x95 => sub(cpu, mmu, Register::L.into()),
+        0x96 => sub(cpu, mmu, ArithmeticSource::HLIndirect),
+        0x97 => sub(cpu, mmu, Register::A.into()),
+        0x98 => sbc(cpu, mmu, Register::B.into()),
+        0x99 => sbc(cpu, mmu, Register::C.into()),
+        0x9A => sbc(cpu, mmu, Register::D.into()),
+        0x9B => sbc(cpu, mmu, Register::E.into()),
+        0x9C => sbc(cpu, mmu, Register::H.into()),
+        0x9D => sbc(cpu, mmu, Register::L.into()),
+        0x9E => sbc(cpu, mmu, ArithmeticSource::HLIndirect),
+        0x9F => sbc(cpu, mmu, Register::A.into()),
+        0xC6 => add(cpu, mmu, ArithmeticSource::Immediate),
+        0xCE => adc(cpu, mmu, ArithmeticSource::Immediate),
+        0xD6 => sub(cpu, mmu, ArithmeticSource::Immediate),
+        0xDE => sbc(cpu, mmu, ArithmeticSource::Immediate),
         0xE0 => ldh_write(cpu, mmu, LDHOffset::Immediate),
         0xE2 => ldh_write(cpu, mmu, LDHOffset::C),
         0xEA => ldi_write(cpu, mmu, LDIOffset::Immediate, Register::A.into()),
@@ -461,4 +497,120 @@ fn dec_word(cpu: &mut Cpu, target: WordRegister) -> Result<u16, InstructionError
     info!("DEC {:?}", target);
 
     Ok(8)
+}
+
+enum ArithmeticSource {
+    Register(Register),
+    Immediate,
+    HLIndirect,
+}
+
+impl std::fmt::Debug for ArithmeticSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            ArithmeticSource::Register(register) => write!(f, "{:?}", register),
+            ArithmeticSource::Immediate => write!(f, "u8"),
+            ArithmeticSource::HLIndirect => write!(f, "(HL)"),
+        }
+    }
+}
+
+impl From<Register> for ArithmeticSource {
+    fn from(register: Register) -> Self {
+        ArithmeticSource::Register(register)
+    }
+}
+
+fn add(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    let (cycles, value) = match source {
+        ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
+        ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
+        ArithmeticSource::HLIndirect => (8, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+    };
+
+    let (result, carry) = cpu.registers.af.a.overflowing_add(value);
+
+    let flags = &mut cpu.registers.af.f;
+    flags.n = false;
+    flags.check_zero(result);
+    flags.check_half_carry_add(cpu.registers.af.a, value);
+    flags.c = carry;
+
+    cpu.registers.af.a = result;
+
+    info!("ADD A, {:?}", source);
+
+    Ok(cycles)
+}
+
+fn adc(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    let (cycles, value) = match source {
+        ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
+        ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
+        ArithmeticSource::HLIndirect => (8, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+    };
+
+    let flags = &mut cpu.registers.af.f;
+
+    let carry = if flags.c { 1 } else { 0 };
+    let (value_with_carry, carry_overflow) = value.overflowing_add(carry);
+    let (result, overflow) = cpu.registers.af.a.overflowing_add(value_with_carry);
+
+    flags.n = false;
+    flags.check_zero(result);
+    flags.check_half_carry_add_with_carry(cpu.registers.af.a, value, carry);
+    flags.c = carry_overflow || overflow;
+
+    cpu.registers.af.a = result;
+
+    info!("ADC A, {:?}", source);
+
+    Ok(cycles)
+}
+
+fn sub(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    let (cycles, value) = match source {
+        ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
+        ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
+        ArithmeticSource::HLIndirect => (8, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+    };
+
+    let (result, borrow) = cpu.registers.af.a.overflowing_sub(value);
+
+    let flags = &mut cpu.registers.af.f;
+    flags.n = true;
+    flags.check_zero(result);
+    flags.check_half_carry_sub(cpu.registers.af.a, value);
+    flags.c = borrow;
+
+    cpu.registers.af.a = result;
+
+    info!("SUB A, {:?}", source);
+
+    Ok(cycles)
+}
+
+fn sbc(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    let (cycles, value) = match source {
+        ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
+        ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
+        ArithmeticSource::HLIndirect => (8, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+    };
+
+    let flags = &mut cpu.registers.af.f;
+
+    let borrow = if flags.c { 1 } else { 0 };
+    let (value_with_borrow, borrow_overflow) = value.overflowing_add(borrow);
+    let (result, overflow) = cpu.registers.af.a.overflowing_sub(value_with_borrow);
+
+    flags.n = true;
+    flags.check_zero(result);
+    flags.check_half_carry_sub_with_borrow(cpu.registers.af.a, value, borrow);
+    flags.c = borrow_overflow || overflow;
+
+    cpu.registers.af.a = result;
+
+    info!("SBC A, {:?}", source);
+
+    Ok(cycles)
 }
