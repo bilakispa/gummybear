@@ -21,6 +21,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x05 => dec_byte(cpu, mmu, Register::B.into()),
         0x06 => ld_byte(cpu, mmu, Register::B, LDByteSource::Immediate),
         0x08 => ld_word(cpu, mmu, LDWordTarget::Immediate, LDWordSource::SP),
+        0x09 => add_hl(cpu, WordRegister::BC),
         0x0A => ldi_read(cpu, mmu, Register::A, Indirect::BC.into()),
         0x0B => dec_word(cpu, WordRegister::BC),
         0x0C => inc_byte(cpu, mmu, Register::C.into()),
@@ -32,6 +33,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x14 => inc_byte(cpu, mmu, Register::D.into()),
         0x15 => dec_byte(cpu, mmu, Register::D.into()),
         0x16 => ld_byte(cpu, mmu, Register::D, LDByteSource::Immediate),
+        0x19 => add_hl(cpu, WordRegister::DE),
         0x1A => ldi_read(cpu, mmu, Register::A, Indirect::DE.into()),
         0x1B => dec_word(cpu, WordRegister::DE),
         0x1C => inc_byte(cpu, mmu, Register::E.into()),
@@ -43,6 +45,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x24 => inc_byte(cpu, mmu, Register::H.into()),
         0x25 => dec_byte(cpu, mmu, Register::H.into()),
         0x26 => ld_byte(cpu, mmu, Register::H, LDByteSource::Immediate),
+        0x29 => add_hl(cpu, WordRegister::HL),
         0x2A => ldi_read(cpu, mmu, Register::A, Indirect::HLPlus.into()),
         0x2B => dec_word(cpu, WordRegister::HL),
         0x2C => inc_byte(cpu, mmu, Register::L.into()),
@@ -54,6 +57,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x34 => inc_byte(cpu, mmu, IncDecTarget::HLIndirect),
         0x35 => dec_byte(cpu, mmu, IncDecTarget::HLIndirect),
         0x36 => ldi_write(cpu, mmu, Indirect::HL.into(), LDIWriteSource::Immediate),
+        0x39 => add_hl(cpu, WordRegister::SP),
         0x3A => ldi_read(cpu, mmu, Register::A, Indirect::HLMinus.into()),
         0x3B => dec_word(cpu, WordRegister::SP),
         0x3C => inc_byte(cpu, mmu, Register::A.into()),
@@ -193,11 +197,13 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0xE0 => ldh_write(cpu, mmu, LDHOffset::Immediate),
         0xE2 => ldh_write(cpu, mmu, LDHOffset::C),
         0xE6 => and(cpu, mmu, ArithmeticSource::Immediate),
+        0xE8 => add_sp_e8(cpu, mmu),
         0xEA => ldi_write(cpu, mmu, LDIOffset::Immediate, Register::A.into()),
         0xEE => xor(cpu, mmu, ArithmeticSource::Immediate),
         0xF0 => ldh_read(cpu, mmu, LDHOffset::Immediate),
         0xF2 => ldh_read(cpu, mmu, LDHOffset::C),
         0xF6 => or(cpu, mmu, ArithmeticSource::Immediate),
+        0xF8 => ld_hl_sp_e8(cpu, mmu),
         0xF9 => ld_word(cpu, mmu, WordRegister::SP.into(), LDWordSource::HL),
         0xFA => ldi_read(cpu, mmu, Register::A, LDIOffset::Immediate),
         0xFE => cp(cpu, mmu, ArithmeticSource::Immediate),
@@ -735,4 +741,64 @@ fn cp(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, Ins
     info!("CP A, {:?}", source);
 
     Ok(cycles)
+}
+
+fn add_hl(cpu: &mut Cpu, source: WordRegister) -> Result<u16, InstructionError> {
+    let value = load_from_word_register(cpu, source);
+
+    let hl: u16 = cpu.registers.hl.into();
+    let (result, carry) = hl.overflowing_add(value);
+
+    let flags = &mut cpu.registers.af.f;
+    flags.n = false;
+    flags.check_half_carry_add_word(hl, value);
+    flags.c = carry;
+
+    cpu.registers.hl = result.into();
+
+    info!("ADD HL, {:?}", source);
+
+    Ok(8)
+}
+
+fn add_sp_e8(cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
+    let value = read_byte_from_pc(cpu, mmu);
+    let signed_value = value as i8 as i16;
+
+    let sp: u16 = cpu.registers.sp;
+
+    let result = (sp as i16).wrapping_add(signed_value);
+
+    let flags = &mut cpu.registers.af.f;
+    flags.z = false;
+    flags.n = false;
+    flags.check_half_carry_add(sp as u8, value);
+    flags.check_carry_add_low_byte(sp, value);
+
+    cpu.registers.sp = result as u16;
+
+    info!("ADD SP, i8");
+
+    Ok(16)
+}
+
+fn ld_hl_sp_e8(cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
+    let value = read_byte_from_pc(cpu, mmu);
+    let signed_value = value as i8 as i16;
+
+    let sp: u16 = cpu.registers.sp;
+
+    let result = (sp as i16).wrapping_add(signed_value);
+
+    let flags = &mut cpu.registers.af.f;
+    flags.z = false;
+    flags.n = false;
+    flags.check_half_carry_add(sp as u8, value);
+    flags.check_carry_add_low_byte(sp, value);
+
+    cpu.registers.hl = (result as u16).into();
+
+    info!("LD HL, SP+i8");
+
+    Ok(12)
 }
