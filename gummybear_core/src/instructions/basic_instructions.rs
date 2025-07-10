@@ -33,30 +33,35 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x14 => inc_byte(cpu, mmu, Register::D.into()),
         0x15 => dec_byte(cpu, mmu, Register::D.into()),
         0x16 => ld_byte(cpu, mmu, Register::D, LDByteSource::Immediate),
+        0x18 => jr(cpu, mmu, None),
         0x19 => add_hl(cpu, WordRegNoAF::DE),
         0x1A => ldi_read(cpu, mmu, Register::A, Indirect::DE.into()),
         0x1B => dec_word(cpu, WordRegNoAF::DE),
         0x1C => inc_byte(cpu, mmu, Register::E.into()),
         0x1D => dec_byte(cpu, mmu, Register::E.into()),
         0x1E => ld_byte(cpu, mmu, Register::E, LDByteSource::Immediate),
+        0x20 => jr(cpu, mmu, Some(JumpCondition::NZ)),
         0x21 => ld_word(cpu, mmu, WordRegNoAF::HL.into(), LDWordSource::Immediate),
         0x22 => ldi_write(cpu, mmu, Indirect::HLPlus.into(), Register::A.into()),
         0x23 => inc_word(cpu, WordRegNoAF::HL),
         0x24 => inc_byte(cpu, mmu, Register::H.into()),
         0x25 => dec_byte(cpu, mmu, Register::H.into()),
         0x26 => ld_byte(cpu, mmu, Register::H, LDByteSource::Immediate),
+        0x28 => jr(cpu, mmu, Some(JumpCondition::Z)),
         0x29 => add_hl(cpu, WordRegNoAF::HL),
         0x2A => ldi_read(cpu, mmu, Register::A, Indirect::HLPlus.into()),
         0x2B => dec_word(cpu, WordRegNoAF::HL),
         0x2C => inc_byte(cpu, mmu, Register::L.into()),
         0x2D => dec_byte(cpu, mmu, Register::L.into()),
         0x2E => ld_byte(cpu, mmu, Register::L, LDByteSource::Immediate),
+        0x30 => jr(cpu, mmu, Some(JumpCondition::NC)),
         0x31 => ld_word(cpu, mmu, WordRegNoAF::SP.into(), LDWordSource::Immediate),
         0x32 => ldi_write(cpu, mmu, Indirect::HLMinus.into(), Register::A.into()),
         0x33 => inc_word(cpu, WordRegNoAF::SP),
         0x34 => inc_byte(cpu, mmu, IncDecTarget::HLIndirect),
         0x35 => dec_byte(cpu, mmu, IncDecTarget::HLIndirect),
         0x36 => ldi_write(cpu, mmu, Indirect::HL.into(), LDIWriteSource::Immediate),
+        0x38 => jr(cpu, mmu, Some(JumpCondition::C)),
         0x39 => add_hl(cpu, WordRegNoAF::SP),
         0x3A => ldi_read(cpu, mmu, Register::A, Indirect::HLMinus.into()),
         0x3B => dec_word(cpu, WordRegNoAF::SP),
@@ -190,13 +195,28 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0xBD => cp(cpu, mmu, Register::L.into()),
         0xBE => cp(cpu, mmu, ArithmeticSource::HLIndirect),
         0xBF => cp(cpu, mmu, Register::A.into()),
+        0xC0 => ret(cpu, mmu, Some(JumpCondition::NZ)),
         0xC1 => pop(cpu, mmu, PushPopTarget::BC),
+        0xC2 => jp(cpu, mmu, Some(JumpCondition::NZ)),
+        0xC3 => jp(cpu, mmu, None),
+        0xC4 => call(cpu, mmu, Some(JumpCondition::NZ)),
         0xC5 => push(cpu, mmu, PushPopTarget::BC),
         0xC6 => add(cpu, mmu, ArithmeticSource::Immediate),
+        0xC8 => ret(cpu, mmu, Some(JumpCondition::Z)),
+        0xC9 => ret(cpu, mmu, None),
+        0xCA => jp(cpu, mmu, Some(JumpCondition::Z)),
+        0xCC => call(cpu, mmu, Some(JumpCondition::Z)),
+        0xCD => call(cpu, mmu, None),
         0xCE => adc(cpu, mmu, ArithmeticSource::Immediate),
+        0xD0 => ret(cpu, mmu, Some(JumpCondition::NC)),
         0xD1 => pop(cpu, mmu, PushPopTarget::DE),
+        0xD2 => jp(cpu, mmu, Some(JumpCondition::NC)),
+        0xD4 => call(cpu, mmu, Some(JumpCondition::NC)),
         0xD5 => push(cpu, mmu, PushPopTarget::DE),
         0xD6 => sub(cpu, mmu, ArithmeticSource::Immediate),
+        0xD8 => ret(cpu, mmu, Some(JumpCondition::C)),
+        0xDA => jp(cpu, mmu, Some(JumpCondition::C)),
+        0xDC => call(cpu, mmu, Some(JumpCondition::C)),
         0xDE => sbc(cpu, mmu, ArithmeticSource::Immediate),
         0xE0 => ldh_write(cpu, mmu, LDHOffset::Immediate),
         0xE1 => pop(cpu, mmu, PushPopTarget::HL),
@@ -877,4 +897,131 @@ fn ld_hl_sp_e8(cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
     info!("LD HL, SP+i8");
 
     Ok(12)
+}
+
+#[derive(Debug)]
+enum JumpCondition {
+    C,
+    Z,
+    NC,
+    NZ,
+}
+
+fn jr(
+    cpu: &mut Cpu,
+    mmu: &mut Mmu,
+    condition: Option<JumpCondition>,
+) -> Result<u16, InstructionError> {
+    let offset = read_byte_from_pc(cpu, mmu) as i8;
+
+    let should_jump = match condition {
+        None => true,
+        Some(JumpCondition::C) => cpu.registers.af.f.c,
+        Some(JumpCondition::Z) => cpu.registers.af.f.z,
+        Some(JumpCondition::NC) => !cpu.registers.af.f.c,
+        Some(JumpCondition::NZ) => !cpu.registers.af.f.z,
+    };
+
+    let mut cycles = 8;
+    if should_jump {
+        cycles = 12;
+        cpu.registers.pc = cpu.registers.pc.wrapping_add(offset as u16);
+    }
+
+    if condition.is_none() {
+        info!("JR i8");
+    } else {
+        info!("JR {:?}, i8", condition);
+    }
+
+    Ok(cycles)
+}
+
+fn jp(
+    cpu: &mut Cpu,
+    mmu: &mut Mmu,
+    condition: Option<JumpCondition>,
+) -> Result<u16, InstructionError> {
+    let address = read_word_from_pc(cpu, mmu);
+
+    let should_jump = match condition {
+        None => true,
+        Some(JumpCondition::C) => cpu.registers.af.f.c,
+        Some(JumpCondition::Z) => cpu.registers.af.f.z,
+        Some(JumpCondition::NC) => !cpu.registers.af.f.c,
+        Some(JumpCondition::NZ) => !cpu.registers.af.f.z,
+    };
+
+    let mut cycles = 12;
+    if should_jump {
+        cycles = 16;
+        cpu.registers.pc = address;
+    }
+
+    if condition.is_none() {
+        info!("JP {:?}, u16", condition);
+    } else {
+        info!("JP u16");
+    }
+
+    Ok(cycles)
+}
+
+fn call(
+    cpu: &mut Cpu,
+    mmu: &mut Mmu,
+    condition: Option<JumpCondition>,
+) -> Result<u16, InstructionError> {
+    let address = read_word_from_pc(cpu, mmu);
+
+    let should_call = match condition {
+        None => true,
+        Some(JumpCondition::C) => cpu.registers.af.f.c,
+        Some(JumpCondition::Z) => cpu.registers.af.f.z,
+        Some(JumpCondition::NC) => !cpu.registers.af.f.c,
+        Some(JumpCondition::NZ) => !cpu.registers.af.f.z,
+    };
+
+    let mut cycles = 12;
+    if should_call {
+        cycles = 24;
+        push_to_stack(cpu, mmu, cpu.registers.pc);
+        cpu.registers.pc = address;
+    }
+
+    if condition.is_none() {
+        info!("CALL u16");
+    } else {
+        info!("CALL {:?}, u16", condition);
+    }
+
+    Ok(cycles)
+}
+
+fn ret(
+    cpu: &mut Cpu,
+    mmu: &mut Mmu,
+    condition: Option<JumpCondition>,
+) -> Result<u16, InstructionError> {
+    let should_return = match condition {
+        None => true,
+        Some(JumpCondition::C) => cpu.registers.af.f.c,
+        Some(JumpCondition::Z) => cpu.registers.af.f.z,
+        Some(JumpCondition::NC) => !cpu.registers.af.f.c,
+        Some(JumpCondition::NZ) => !cpu.registers.af.f.z,
+    };
+
+    let mut cycles = 8;
+    if should_return {
+        cycles = 20;
+        cpu.registers.pc = pop_from_stack(cpu, mmu);
+    }
+
+    if condition.is_none() {
+        info!("RET");
+    } else {
+        info!("RET {:?}", condition);
+    }
+
+    Ok(cycles)
 }
