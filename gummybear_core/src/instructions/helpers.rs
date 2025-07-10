@@ -33,7 +33,8 @@ impl std::fmt::Debug for Indirect {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub enum WordRegister {
+pub enum WordReg {
+    AF,
     BC,
     DE,
     HL,
@@ -52,6 +53,17 @@ pub fn read_word_from_pc(cpu: &mut Cpu, mmu: &mut Mmu) -> u16 {
     cpu.registers.pc = cpu.registers.pc.wrapping_add(2);
 
     word
+}
+
+pub fn push_to_stack(cpu: &mut Cpu, mmu: &mut Mmu, value: u16) {
+    cpu.registers.sp = cpu.registers.sp.wrapping_sub(2);
+    mmu.write_word(cpu.registers.sp, value);
+}
+
+pub fn pop_from_stack(cpu: &mut Cpu, mmu: &mut Mmu) -> u16 {
+    let value = mmu.read_word(cpu.registers.sp);
+    cpu.registers.sp = cpu.registers.sp.wrapping_add(2);
+    value
 }
 
 pub fn load_from_register(cpu: &mut Cpu, register: Register) -> u8 {
@@ -78,21 +90,23 @@ pub fn store_to_register(cpu: &mut Cpu, register: Register, value: u8) {
     }
 }
 
-pub fn load_from_word_register(cpu: &mut Cpu, word_register: WordRegister) -> u16 {
+pub fn load_from_word_register(cpu: &mut Cpu, word_register: WordReg) -> u16 {
     match word_register {
-        WordRegister::BC => cpu.registers.bc.into(),
-        WordRegister::DE => cpu.registers.de.into(),
-        WordRegister::HL => cpu.registers.hl.into(),
-        WordRegister::SP => cpu.registers.sp,
+        WordReg::AF => cpu.registers.af.into(),
+        WordReg::BC => cpu.registers.bc.into(),
+        WordReg::DE => cpu.registers.de.into(),
+        WordReg::HL => cpu.registers.hl.into(),
+        WordReg::SP => cpu.registers.sp,
     }
 }
 
-pub fn store_to_word_register(cpu: &mut Cpu, word_register: WordRegister, value: u16) {
+pub fn store_to_word_register(cpu: &mut Cpu, word_register: WordReg, value: u16) {
     match word_register {
-        WordRegister::BC => cpu.registers.bc = value.into(),
-        WordRegister::DE => cpu.registers.de = value.into(),
-        WordRegister::HL => cpu.registers.hl = value.into(),
-        WordRegister::SP => cpu.registers.sp = value,
+        WordReg::AF => cpu.registers.af = value.into(),
+        WordReg::BC => cpu.registers.bc = value.into(),
+        WordReg::DE => cpu.registers.de = value.into(),
+        WordReg::HL => cpu.registers.hl = value.into(),
+        WordReg::SP => cpu.registers.sp = value,
     }
 }
 

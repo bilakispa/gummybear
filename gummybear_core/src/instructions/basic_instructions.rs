@@ -4,9 +4,9 @@ use crate::{cpu::Cpu, mmu::Mmu};
 
 use super::{
     helpers::{
-        get_indirect_address, load_from_register, load_from_word_register, read_byte_from_pc,
-        read_word_from_pc, store_to_register, store_to_word_register, Indirect, Register,
-        WordRegister,
+        get_indirect_address, load_from_register, load_from_word_register, pop_from_stack,
+        push_to_stack, read_byte_from_pc, read_word_from_pc, store_to_register,
+        store_to_word_register, Indirect, Register, WordReg,
     },
     InstructionError,
 };
@@ -14,52 +14,52 @@ use super::{
 pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
     match opcode {
         0x00 => nop(),
-        0x01 => ld_word(cpu, mmu, WordRegister::BC.into(), LDWordSource::Immediate),
+        0x01 => ld_word(cpu, mmu, WordRegNoAF::BC.into(), LDWordSource::Immediate),
         0x02 => ldi_write(cpu, mmu, Indirect::BC.into(), Register::A.into()),
-        0x03 => inc_word(cpu, WordRegister::BC),
+        0x03 => inc_word(cpu, WordRegNoAF::BC),
         0x04 => inc_byte(cpu, mmu, Register::B.into()),
         0x05 => dec_byte(cpu, mmu, Register::B.into()),
         0x06 => ld_byte(cpu, mmu, Register::B, LDByteSource::Immediate),
         0x08 => ld_word(cpu, mmu, LDWordTarget::Immediate, LDWordSource::SP),
-        0x09 => add_hl(cpu, WordRegister::BC),
+        0x09 => add_hl(cpu, WordRegNoAF::BC),
         0x0A => ldi_read(cpu, mmu, Register::A, Indirect::BC.into()),
-        0x0B => dec_word(cpu, WordRegister::BC),
+        0x0B => dec_word(cpu, WordRegNoAF::BC),
         0x0C => inc_byte(cpu, mmu, Register::C.into()),
         0x0D => dec_byte(cpu, mmu, Register::C.into()),
         0x0E => ld_byte(cpu, mmu, Register::C, LDByteSource::Immediate),
-        0x11 => ld_word(cpu, mmu, WordRegister::DE.into(), LDWordSource::Immediate),
+        0x11 => ld_word(cpu, mmu, WordRegNoAF::DE.into(), LDWordSource::Immediate),
         0x12 => ldi_write(cpu, mmu, Indirect::DE.into(), Register::A.into()),
-        0x13 => inc_word(cpu, WordRegister::DE),
+        0x13 => inc_word(cpu, WordRegNoAF::DE),
         0x14 => inc_byte(cpu, mmu, Register::D.into()),
         0x15 => dec_byte(cpu, mmu, Register::D.into()),
         0x16 => ld_byte(cpu, mmu, Register::D, LDByteSource::Immediate),
-        0x19 => add_hl(cpu, WordRegister::DE),
+        0x19 => add_hl(cpu, WordRegNoAF::DE),
         0x1A => ldi_read(cpu, mmu, Register::A, Indirect::DE.into()),
-        0x1B => dec_word(cpu, WordRegister::DE),
+        0x1B => dec_word(cpu, WordRegNoAF::DE),
         0x1C => inc_byte(cpu, mmu, Register::E.into()),
         0x1D => dec_byte(cpu, mmu, Register::E.into()),
         0x1E => ld_byte(cpu, mmu, Register::E, LDByteSource::Immediate),
-        0x21 => ld_word(cpu, mmu, WordRegister::HL.into(), LDWordSource::Immediate),
+        0x21 => ld_word(cpu, mmu, WordRegNoAF::HL.into(), LDWordSource::Immediate),
         0x22 => ldi_write(cpu, mmu, Indirect::HLPlus.into(), Register::A.into()),
-        0x23 => inc_word(cpu, WordRegister::HL),
+        0x23 => inc_word(cpu, WordRegNoAF::HL),
         0x24 => inc_byte(cpu, mmu, Register::H.into()),
         0x25 => dec_byte(cpu, mmu, Register::H.into()),
         0x26 => ld_byte(cpu, mmu, Register::H, LDByteSource::Immediate),
-        0x29 => add_hl(cpu, WordRegister::HL),
+        0x29 => add_hl(cpu, WordRegNoAF::HL),
         0x2A => ldi_read(cpu, mmu, Register::A, Indirect::HLPlus.into()),
-        0x2B => dec_word(cpu, WordRegister::HL),
+        0x2B => dec_word(cpu, WordRegNoAF::HL),
         0x2C => inc_byte(cpu, mmu, Register::L.into()),
         0x2D => dec_byte(cpu, mmu, Register::L.into()),
         0x2E => ld_byte(cpu, mmu, Register::L, LDByteSource::Immediate),
-        0x31 => ld_word(cpu, mmu, WordRegister::SP.into(), LDWordSource::Immediate),
+        0x31 => ld_word(cpu, mmu, WordRegNoAF::SP.into(), LDWordSource::Immediate),
         0x32 => ldi_write(cpu, mmu, Indirect::HLMinus.into(), Register::A.into()),
-        0x33 => inc_word(cpu, WordRegister::SP),
+        0x33 => inc_word(cpu, WordRegNoAF::SP),
         0x34 => inc_byte(cpu, mmu, IncDecTarget::HLIndirect),
         0x35 => dec_byte(cpu, mmu, IncDecTarget::HLIndirect),
         0x36 => ldi_write(cpu, mmu, Indirect::HL.into(), LDIWriteSource::Immediate),
-        0x39 => add_hl(cpu, WordRegister::SP),
+        0x39 => add_hl(cpu, WordRegNoAF::SP),
         0x3A => ldi_read(cpu, mmu, Register::A, Indirect::HLMinus.into()),
-        0x3B => dec_word(cpu, WordRegister::SP),
+        0x3B => dec_word(cpu, WordRegNoAF::SP),
         0x3C => inc_byte(cpu, mmu, Register::A.into()),
         0x3D => dec_byte(cpu, mmu, Register::A.into()),
         0x3E => ld_byte(cpu, mmu, Register::A, LDByteSource::Immediate),
@@ -190,21 +190,29 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0xBD => cp(cpu, mmu, Register::L.into()),
         0xBE => cp(cpu, mmu, ArithmeticSource::HLIndirect),
         0xBF => cp(cpu, mmu, Register::A.into()),
+        0xC1 => pop(cpu, mmu, PushPopTarget::BC),
+        0xC5 => push(cpu, mmu, PushPopTarget::BC),
         0xC6 => add(cpu, mmu, ArithmeticSource::Immediate),
         0xCE => adc(cpu, mmu, ArithmeticSource::Immediate),
+        0xD1 => pop(cpu, mmu, PushPopTarget::DE),
+        0xD5 => push(cpu, mmu, PushPopTarget::DE),
         0xD6 => sub(cpu, mmu, ArithmeticSource::Immediate),
         0xDE => sbc(cpu, mmu, ArithmeticSource::Immediate),
         0xE0 => ldh_write(cpu, mmu, LDHOffset::Immediate),
+        0xE1 => pop(cpu, mmu, PushPopTarget::HL),
         0xE2 => ldh_write(cpu, mmu, LDHOffset::C),
+        0xE5 => push(cpu, mmu, PushPopTarget::HL),
         0xE6 => and(cpu, mmu, ArithmeticSource::Immediate),
         0xE8 => add_sp_e8(cpu, mmu),
         0xEA => ldi_write(cpu, mmu, LDIOffset::Immediate, Register::A.into()),
         0xEE => xor(cpu, mmu, ArithmeticSource::Immediate),
         0xF0 => ldh_read(cpu, mmu, LDHOffset::Immediate),
+        0xF1 => pop(cpu, mmu, PushPopTarget::AF),
         0xF2 => ldh_read(cpu, mmu, LDHOffset::C),
+        0xF5 => push(cpu, mmu, PushPopTarget::AF),
         0xF6 => or(cpu, mmu, ArithmeticSource::Immediate),
         0xF8 => ld_hl_sp_e8(cpu, mmu),
-        0xF9 => ld_word(cpu, mmu, WordRegister::SP.into(), LDWordSource::HL),
+        0xF9 => ld_word(cpu, mmu, WordRegNoAF::SP.into(), LDWordSource::HL),
         0xFA => ldi_read(cpu, mmu, Register::A, LDIOffset::Immediate),
         0xFE => cp(cpu, mmu, ArithmeticSource::Immediate),
         _ => Err(InstructionError::UnknownOpcode(opcode)),
@@ -388,23 +396,42 @@ fn ldh_write(cpu: &mut Cpu, mmu: &mut Mmu, target: LDHOffset) -> Result<u16, Ins
     Ok(cycles)
 }
 
+#[derive(Debug, Clone, Copy)]
+enum WordRegNoAF {
+    BC,
+    DE,
+    HL,
+    SP,
+}
+
+impl From<WordRegNoAF> for WordReg {
+    fn from(target: WordRegNoAF) -> Self {
+        match target {
+            WordRegNoAF::BC => WordReg::BC,
+            WordRegNoAF::DE => WordReg::DE,
+            WordRegNoAF::HL => WordReg::HL,
+            WordRegNoAF::SP => WordReg::SP,
+        }
+    }
+}
+
 enum LDWordTarget {
-    WordRegister(WordRegister),
+    WordRegNoAF(WordRegNoAF),
     Immediate,
 }
 
 impl std::fmt::Debug for LDWordTarget {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match *self {
-            LDWordTarget::WordRegister(word_register) => write!(f, "{:?}", word_register),
+            LDWordTarget::WordRegNoAF(word_register) => write!(f, "{:?}", word_register),
             LDWordTarget::Immediate => write!(f, "(u16)"),
         }
     }
 }
 
-impl From<WordRegister> for LDWordTarget {
-    fn from(word_register: WordRegister) -> Self {
-        LDWordTarget::WordRegister(word_register)
+impl From<WordRegNoAF> for LDWordTarget {
+    fn from(word_register: WordRegNoAF) -> Self {
+        LDWordTarget::WordRegNoAF(word_register)
     }
 }
 
@@ -437,7 +464,8 @@ fn ld_word(
     };
 
     match target {
-        LDWordTarget::WordRegister(word_register) => {
+        LDWordTarget::WordRegNoAF(word_register) => {
+            let word_register: WordReg = word_register.into();
             store_to_word_register(cpu, word_register, value);
         }
         LDWordTarget::Immediate => {
@@ -449,6 +477,48 @@ fn ld_word(
     info!("LD {:?}, {:?}", target, source);
 
     Ok(cycles)
+}
+
+enum PushPopTarget {
+    AF,
+    BC,
+    DE,
+    HL,
+}
+
+impl From<PushPopTarget> for WordReg {
+    fn from(target: PushPopTarget) -> Self {
+        match target {
+            PushPopTarget::AF => WordReg::AF,
+            PushPopTarget::BC => WordReg::BC,
+            PushPopTarget::DE => WordReg::DE,
+            PushPopTarget::HL => WordReg::HL,
+        }
+    }
+}
+
+fn push(cpu: &mut Cpu, mmu: &mut Mmu, target: PushPopTarget) -> Result<u16, InstructionError> {
+    let target: WordReg = target.into();
+
+    let value = load_from_word_register(cpu, target);
+
+    push_to_stack(cpu, mmu, value);
+
+    info!("PUSH {:?}", target);
+
+    Ok(16)
+}
+
+fn pop(cpu: &mut Cpu, mmu: &mut Mmu, target: PushPopTarget) -> Result<u16, InstructionError> {
+    let target: WordReg = target.into();
+
+    let value = pop_from_stack(cpu, mmu);
+
+    store_to_word_register(cpu, target, value);
+
+    info!("POP {:?}", target);
+
+    Ok(12)
 }
 
 enum IncDecTarget {
@@ -517,7 +587,9 @@ fn dec_byte(cpu: &mut Cpu, mmu: &mut Mmu, target: IncDecTarget) -> Result<u16, I
     Ok(cycles)
 }
 
-fn inc_word(cpu: &mut Cpu, target: WordRegister) -> Result<u16, InstructionError> {
+fn inc_word(cpu: &mut Cpu, target: WordRegNoAF) -> Result<u16, InstructionError> {
+    let target: WordReg = target.into();
+
     let value = load_from_word_register(cpu, target);
 
     let result = value.wrapping_add(1);
@@ -529,7 +601,9 @@ fn inc_word(cpu: &mut Cpu, target: WordRegister) -> Result<u16, InstructionError
     Ok(8)
 }
 
-fn dec_word(cpu: &mut Cpu, target: WordRegister) -> Result<u16, InstructionError> {
+fn dec_word(cpu: &mut Cpu, target: WordRegNoAF) -> Result<u16, InstructionError> {
+    let target: WordReg = target.into();
+
     let value = load_from_word_register(cpu, target);
 
     let result = value.wrapping_sub(1);
@@ -743,7 +817,9 @@ fn cp(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, Ins
     Ok(cycles)
 }
 
-fn add_hl(cpu: &mut Cpu, source: WordRegister) -> Result<u16, InstructionError> {
+fn add_hl(cpu: &mut Cpu, source: WordRegNoAF) -> Result<u16, InstructionError> {
+    let source: WordReg = source.into();
+
     let value = load_from_word_register(cpu, source);
 
     let hl: u16 = cpu.registers.hl.into();
