@@ -29,7 +29,7 @@ impl From<u16> for RegisterAF {
     fn from(value: u16) -> Self {
         Self {
             a: (value >> 8) as u8,
-            f: ((value & 0xFF) as u8).into(),
+            f: ((value & 0xF0) as u8).into(),
         }
     }
 }
