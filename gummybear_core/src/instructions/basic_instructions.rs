@@ -202,39 +202,47 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0xC4 => call(cpu, mmu, Some(JumpCondition::NZ)),
         0xC5 => push(cpu, mmu, PushPopTarget::BC),
         0xC6 => add(cpu, mmu, ArithmeticSource::Immediate),
+        0xC7 => rst(cpu, mmu, RstAddress::H00),
         0xC8 => ret(cpu, mmu, Some(JumpCondition::Z)),
         0xC9 => ret(cpu, mmu, None),
         0xCA => jp(cpu, mmu, Some(JumpCondition::Z)),
         0xCC => call(cpu, mmu, Some(JumpCondition::Z)),
         0xCD => call(cpu, mmu, None),
         0xCE => adc(cpu, mmu, ArithmeticSource::Immediate),
+        0xCF => rst(cpu, mmu, RstAddress::H08),
         0xD0 => ret(cpu, mmu, Some(JumpCondition::NC)),
         0xD1 => pop(cpu, mmu, PushPopTarget::DE),
         0xD2 => jp(cpu, mmu, Some(JumpCondition::NC)),
         0xD4 => call(cpu, mmu, Some(JumpCondition::NC)),
         0xD5 => push(cpu, mmu, PushPopTarget::DE),
         0xD6 => sub(cpu, mmu, ArithmeticSource::Immediate),
+        0xD7 => rst(cpu, mmu, RstAddress::H10),
         0xD8 => ret(cpu, mmu, Some(JumpCondition::C)),
         0xDA => jp(cpu, mmu, Some(JumpCondition::C)),
         0xDC => call(cpu, mmu, Some(JumpCondition::C)),
         0xDE => sbc(cpu, mmu, ArithmeticSource::Immediate),
+        0xDF => rst(cpu, mmu, RstAddress::H18),
         0xE0 => ldh_write(cpu, mmu, LDHOffset::Immediate),
         0xE1 => pop(cpu, mmu, PushPopTarget::HL),
         0xE2 => ldh_write(cpu, mmu, LDHOffset::C),
         0xE5 => push(cpu, mmu, PushPopTarget::HL),
         0xE6 => and(cpu, mmu, ArithmeticSource::Immediate),
+        0xE7 => rst(cpu, mmu, RstAddress::H20),
         0xE8 => add_sp_e8(cpu, mmu),
         0xEA => ldi_write(cpu, mmu, LDIOffset::Immediate, Register::A.into()),
         0xEE => xor(cpu, mmu, ArithmeticSource::Immediate),
+        0xEF => rst(cpu, mmu, RstAddress::H28),
         0xF0 => ldh_read(cpu, mmu, LDHOffset::Immediate),
         0xF1 => pop(cpu, mmu, PushPopTarget::AF),
         0xF2 => ldh_read(cpu, mmu, LDHOffset::C),
         0xF5 => push(cpu, mmu, PushPopTarget::AF),
         0xF6 => or(cpu, mmu, ArithmeticSource::Immediate),
+        0xF7 => rst(cpu, mmu, RstAddress::H30),
         0xF8 => ld_hl_sp_e8(cpu, mmu),
         0xF9 => ld_word(cpu, mmu, WordRegNoAF::SP.into(), LDWordSource::HL),
         0xFA => ldi_read(cpu, mmu, Register::A, LDIOffset::Immediate),
         0xFE => cp(cpu, mmu, ArithmeticSource::Immediate),
+        0xFF => rst(cpu, mmu, RstAddress::H38),
         _ => Err(InstructionError::UnknownOpcode(opcode)),
     }
 }
@@ -1024,4 +1032,40 @@ fn ret(
     }
 
     Ok(cycles)
+}
+
+#[derive(Clone, Copy)]
+enum RstAddress {
+    H00 = 0x00,
+    H08 = 0x08,
+    H10 = 0x10,
+    H18 = 0x18,
+    H20 = 0x20,
+    H28 = 0x28,
+    H30 = 0x30,
+    H38 = 0x38,
+}
+
+impl std::fmt::Debug for RstAddress {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            RstAddress::H00 => write!(f, "00h"),
+            RstAddress::H08 => write!(f, "08h"),
+            RstAddress::H10 => write!(f, "10h"),
+            RstAddress::H18 => write!(f, "18h"),
+            RstAddress::H20 => write!(f, "20h"),
+            RstAddress::H28 => write!(f, "28h"),
+            RstAddress::H30 => write!(f, "30h"),
+            RstAddress::H38 => write!(f, "38h"),
+        }
+    }
+}
+
+fn rst(cpu: &mut Cpu, mmu: &mut Mmu, address: RstAddress) -> Result<u16, InstructionError> {
+    push_to_stack(cpu, mmu, cpu.registers.pc);
+    cpu.registers.pc = address as u16;
+
+    info!("RST {:?}", address);
+
+    Ok(16)
 }
