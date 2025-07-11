@@ -20,6 +20,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x04 => inc_byte(cpu, mmu, Register::B.into()),
         0x05 => dec_byte(cpu, mmu, Register::B.into()),
         0x06 => ld_byte(cpu, mmu, Register::B, LDByteSource::Immediate),
+        0x07 => rlca(cpu),
         0x08 => ld_word(cpu, mmu, LDWordTarget::Immediate, LDWordSource::SP),
         0x09 => add_hl(cpu, WordRegNoAF::BC),
         0x0A => ldi_read(cpu, mmu, Register::A, Indirect::BC.into()),
@@ -27,12 +28,14 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x0C => inc_byte(cpu, mmu, Register::C.into()),
         0x0D => dec_byte(cpu, mmu, Register::C.into()),
         0x0E => ld_byte(cpu, mmu, Register::C, LDByteSource::Immediate),
+        0x0F => rrca(cpu),
         0x11 => ld_word(cpu, mmu, WordRegNoAF::DE.into(), LDWordSource::Immediate),
         0x12 => ldi_write(cpu, mmu, Indirect::DE.into(), Register::A.into()),
         0x13 => inc_word(cpu, WordRegNoAF::DE),
         0x14 => inc_byte(cpu, mmu, Register::D.into()),
         0x15 => dec_byte(cpu, mmu, Register::D.into()),
         0x16 => ld_byte(cpu, mmu, Register::D, LDByteSource::Immediate),
+        0x17 => rla(cpu),
         0x18 => jr(cpu, mmu, None),
         0x19 => add_hl(cpu, WordRegNoAF::DE),
         0x1A => ldi_read(cpu, mmu, Register::A, Indirect::DE.into()),
@@ -40,6 +43,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x1C => inc_byte(cpu, mmu, Register::E.into()),
         0x1D => dec_byte(cpu, mmu, Register::E.into()),
         0x1E => ld_byte(cpu, mmu, Register::E, LDByteSource::Immediate),
+        0x1F => rra(cpu),
         0x20 => jr(cpu, mmu, Some(JumpCondition::NZ)),
         0x21 => ld_word(cpu, mmu, WordRegNoAF::HL.into(), LDWordSource::Immediate),
         0x22 => ldi_write(cpu, mmu, Indirect::HLPlus.into(), Register::A.into()),
@@ -1068,4 +1072,62 @@ fn rst(cpu: &mut Cpu, mmu: &mut Mmu, address: RstAddress) -> Result<u16, Instruc
     info!("RST {:?}", address);
 
     Ok(16)
+}
+
+fn rla(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    let flags = &mut cpu.registers.af.f;
+    flags.z = false;
+    flags.n = false;
+    flags.h = false;
+    flags.set_carry_from_bit(cpu.registers.af.a, 7);
+
+    let carry = flags.c as u8;
+    cpu.registers.af.a = (cpu.registers.af.a << 1) | carry;
+
+    info!("RLA");
+
+    Ok(4)
+}
+
+fn rlca(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    let flags = &mut cpu.registers.af.f;
+    flags.z = false;
+    flags.n = false;
+    flags.h = false;
+    flags.set_carry_from_bit(cpu.registers.af.a, 7);
+
+    cpu.registers.af.a = cpu.registers.af.a.rotate_left(1);
+
+    info!("RLCA");
+
+    Ok(4)
+}
+
+fn rra(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    let flags = &mut cpu.registers.af.f;
+    flags.z = false;
+    flags.n = false;
+    flags.h = false;
+    flags.set_carry_from_bit(cpu.registers.af.a, 0);
+
+    let carry = flags.c as u8;
+    cpu.registers.af.a = (cpu.registers.af.a >> 1) | (carry << 7);
+
+    info!("RRA");
+
+    Ok(4)
+}
+
+fn rrca(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    let flags = &mut cpu.registers.af.f;
+    flags.z = false;
+    flags.n = false;
+    flags.h = false;
+    flags.set_carry_from_bit(cpu.registers.af.a, 0);
+
+    cpu.registers.af.a = cpu.registers.af.a.rotate_right(1);
+
+    info!("RRCA");
+
+    Ok(4)
 }

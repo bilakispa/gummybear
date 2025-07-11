@@ -53,6 +53,10 @@ impl FlagsRegister {
         self.h = (lhs & 0xF) < (rhs & 0xF) + borrow;
     }
 
+    pub fn set_carry_from_bit(&mut self, value: u8, bit: u8) {
+        self.c = value & (1 << bit) != 0;
+    }
+
     pub fn check_carry_add_low_byte(&mut self, lhs: u16, rhs: u8) {
         self.c = (lhs & 0xFF) + rhs as u16 > 0xFF;
     }
