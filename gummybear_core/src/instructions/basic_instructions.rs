@@ -51,6 +51,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x24 => inc_byte(cpu, mmu, Register::H.into()),
         0x25 => dec_byte(cpu, mmu, Register::H.into()),
         0x26 => ld_byte(cpu, mmu, Register::H, LDByteSource::Immediate),
+        0x27 => daa(cpu),
         0x28 => jr(cpu, mmu, Some(JumpCondition::Z)),
         0x29 => add_hl(cpu, WordRegNoAF::HL),
         0x2A => ldi_read(cpu, mmu, Register::A, Indirect::HLPlus.into()),
@@ -58,6 +59,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x2C => inc_byte(cpu, mmu, Register::L.into()),
         0x2D => dec_byte(cpu, mmu, Register::L.into()),
         0x2E => ld_byte(cpu, mmu, Register::L, LDByteSource::Immediate),
+        0x2F => cpl(cpu),
         0x30 => jr(cpu, mmu, Some(JumpCondition::NC)),
         0x31 => ld_word(cpu, mmu, WordRegNoAF::SP.into(), LDWordSource::Immediate),
         0x32 => ldi_write(cpu, mmu, Indirect::HLMinus.into(), Register::A.into()),
@@ -65,6 +67,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x34 => inc_byte(cpu, mmu, IncDecTarget::HLIndirect),
         0x35 => dec_byte(cpu, mmu, IncDecTarget::HLIndirect),
         0x36 => ldi_write(cpu, mmu, Indirect::HL.into(), LDIWriteSource::Immediate),
+        0x37 => scf(cpu),
         0x38 => jr(cpu, mmu, Some(JumpCondition::C)),
         0x39 => add_hl(cpu, WordRegNoAF::SP),
         0x3A => ldi_read(cpu, mmu, Register::A, Indirect::HLMinus.into()),
@@ -72,6 +75,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x3C => inc_byte(cpu, mmu, Register::A.into()),
         0x3D => dec_byte(cpu, mmu, Register::A.into()),
         0x3E => ld_byte(cpu, mmu, Register::A, LDByteSource::Immediate),
+        0x3F => ccf(cpu),
         0x40 => ld_byte(cpu, mmu, Register::B, Register::B.into()),
         0x41 => ld_byte(cpu, mmu, Register::B, Register::C.into()),
         0x42 => ld_byte(cpu, mmu, Register::B, Register::D.into()),
@@ -1128,6 +1132,73 @@ fn rrca(cpu: &mut Cpu) -> Result<u16, InstructionError> {
     cpu.registers.af.a = cpu.registers.af.a.rotate_right(1);
 
     info!("RRCA");
+
+    Ok(4)
+}
+
+fn daa(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    let flags = &mut cpu.registers.af.f;
+    let mut correction = 0;
+    let mut carry = false;
+
+    if (!flags.n && (cpu.registers.af.a & 0xF) > 0x9) || flags.h {
+        correction |= 0x06;
+    }
+
+    if (!flags.n && cpu.registers.af.a > 0x99) || flags.c {
+        correction |= 0x60;
+        carry = true;
+    }
+
+    cpu.registers.af.a = if !flags.n {
+        cpu.registers.af.a.wrapping_add(correction)
+    } else {
+        cpu.registers.af.a.wrapping_sub(correction)
+    };
+
+    flags.check_zero(cpu.registers.af.a);
+    flags.h = false;
+    if !flags.n {
+        flags.c = carry
+    };
+
+    info!("DAA");
+
+    Ok(4)
+}
+
+fn cpl(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    cpu.registers.af.a = !cpu.registers.af.a;
+
+    let flags = &mut cpu.registers.af.f;
+    flags.n = true;
+    flags.h = true;
+
+    info!("CPL");
+
+    Ok(4)
+}
+
+fn scf(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    let flags = &mut cpu.registers.af.f;
+
+    flags.n = false;
+    flags.h = false;
+    flags.c = true;
+
+    info!("SCF");
+
+    Ok(4)
+}
+
+fn ccf(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    let flags = &mut cpu.registers.af.f;
+
+    flags.n = false;
+    flags.h = false;
+    flags.c = !flags.c;
+
+    info!("CCF");
 
     Ok(4)
 }
