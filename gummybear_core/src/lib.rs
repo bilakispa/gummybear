@@ -68,12 +68,6 @@ impl Core {
                         opcode, self.cpu.registers.pc
                     );
                 }
-                Err(InstructionError::UnknownOpcodeCB(opcode)) => {
-                    error!(
-                        "Unknown (0xCB) opcode: 0x{:02x} skipping. (PC: {:x}",
-                        opcode, self.cpu.registers.pc
-                    );
-                }
             }
         }
     }

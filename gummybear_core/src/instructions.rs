@@ -14,7 +14,6 @@ pub enum OpcodeTable {
 
 pub enum InstructionError {
     UnknownOpcode(u8),
-    UnknownOpcodeCB(u8),
 }
 
 pub fn fetch(cpu: &mut Cpu, mmu: &mut Mmu) -> (OpcodeTable, u8) {
