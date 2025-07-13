@@ -153,8 +153,8 @@ fn rr(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, Instruct
     };
 
     let flags = &mut cpu.registers.af.f;
-    let carry = flags.c as u8;
-    let result = (value >> 1) | (carry << 7);
+    let carry_into_msb = (flags.c as u8) << 7;
+    let result = (value >> 1) | carry_into_msb;
 
     flags.check_zero(result);
     flags.n = false;
@@ -225,7 +225,8 @@ fn sra(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, Instruc
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
     };
 
-    let result = (value >> 1) | (value & 0x80);
+    let msb = value & 0x80;
+    let result = (value >> 1) | msb;
 
     let flags = &mut cpu.registers.af.f;
     flags.check_zero(result);
