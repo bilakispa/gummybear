@@ -26,14 +26,14 @@ impl InterruptMasterEnable {
     }
 
     pub fn schedule_enable(&mut self) {
-        self.enabled = false;
-        self.pending = true;
+        if !self.pending {
+            self.pending = true;
+        }
     }
 
     pub fn process_pending(&mut self) {
         if self.pending {
-            self.enabled = true;
-            self.pending = false;
+            self.enable();
         }
     }
 }
