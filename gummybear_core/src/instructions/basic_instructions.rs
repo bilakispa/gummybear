@@ -226,6 +226,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0xD6 => sub(cpu, mmu, ArithmeticSource::Immediate),
         0xD7 => rst(cpu, mmu, RstAddress::H10),
         0xD8 => ret(cpu, mmu, Some(JumpCondition::C)),
+        0xD9 => reti(cpu, mmu),
         0xDA => jp(cpu, mmu, Some(JumpCondition::C)),
         0xDC => call(cpu, mmu, Some(JumpCondition::C)),
         0xDE => sbc(cpu, mmu, ArithmeticSource::Immediate),
@@ -243,12 +244,14 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0xF0 => ldh_read(cpu, mmu, LDHOffset::Immediate),
         0xF1 => pop(cpu, mmu, PushPopTarget::AF),
         0xF2 => ldh_read(cpu, mmu, LDHOffset::C),
+        0xF3 => di(cpu),
         0xF5 => push(cpu, mmu, PushPopTarget::AF),
         0xF6 => or(cpu, mmu, ArithmeticSource::Immediate),
         0xF7 => rst(cpu, mmu, RstAddress::H30),
         0xF8 => ld_hl_sp_e8(cpu, mmu),
         0xF9 => ld_word(cpu, mmu, WordRegNoAF::SP.into(), LDWordSource::HL),
         0xFA => ldi_read(cpu, mmu, Register::A, LDIOffset::Immediate),
+        0xFB => ei(cpu),
         0xFE => cp(cpu, mmu, ArithmeticSource::Immediate),
         0xFF => rst(cpu, mmu, RstAddress::H38),
         _ => Err(InstructionError::UnknownOpcode(opcode)),
@@ -257,6 +260,22 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
 
 fn nop() -> Result<u16, InstructionError> {
     info!("NOP");
+
+    Ok(4)
+}
+
+fn ei(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    cpu.ime.schedule_enable();
+
+    info!("EI");
+
+    Ok(4)
+}
+
+fn di(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    cpu.ime.disable();
+
+    info!("DI");
 
     Ok(4)
 }
@@ -1040,6 +1059,15 @@ fn ret(
     }
 
     Ok(cycles)
+}
+
+fn reti(cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
+    cpu.registers.pc = pop_from_stack(cpu, mmu);
+    cpu.ime.enable();
+
+    info!("RETI");
+
+    Ok(20)
 }
 
 #[derive(Clone, Copy)]

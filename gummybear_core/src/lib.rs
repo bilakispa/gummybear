@@ -55,6 +55,15 @@ impl Core {
         let mut cyles_this_frame = 0;
 
         while cyles_this_frame < CYCLES_PER_FRAME {
+            if self.cpu.ime.is_enabled() {
+                if let Some(cycles) = self.handle_interrupts() {
+                    cyles_this_frame += cycles as usize;
+                    continue;
+                }
+            }
+
+            self.cpu.ime.process_pending();
+
             let (table, opcode) = fetch(&mut self.cpu, &mut self.mmu);
             let result = execute(table, opcode, &mut self.cpu, &mut self.mmu);
 
@@ -64,12 +73,21 @@ impl Core {
                 }
                 Err(InstructionError::UnknownOpcode(opcode)) => {
                     error!(
-                        "Unknown opcode: 0x{:02x} skipping. (PC: {:x}",
+                        "Unknown opcode: 0x{:02x} skipping. (PC: {:x})",
                         opcode, self.cpu.registers.pc
                     );
                 }
             }
         }
+    }
+
+    fn handle_interrupts(&mut self) -> Option<u16> {
+        // TODO: Handle interrupts here if needed
+        // TODO: This is a placeholder for future interrupt handling logic
+
+        self.cpu.ime.disable();
+
+        Some(0)
     }
 }
 
