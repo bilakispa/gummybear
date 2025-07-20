@@ -1,12 +1,15 @@
 use log::info;
 
-use crate::{cpu::Cpu, mmu::Mmu};
+use crate::{
+    cpu::Cpu,
+    mmu::Mmu,
+    utils::{pop_from_stack, push_to_stack},
+};
 
 use super::{
     helpers::{
-        get_indirect_address, load_from_register, load_from_word_register, pop_from_stack,
-        push_to_stack, read_byte_from_pc, read_word_from_pc, store_to_register,
-        store_to_word_register, Indirect, Register, WordReg,
+        get_indirect_address, load_from_register, load_from_word_register, read_byte_from_pc,
+        read_word_from_pc, store_to_register, store_to_word_register, Indirect, Register, WordReg,
     },
     InstructionError,
 };
