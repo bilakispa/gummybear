@@ -4,6 +4,7 @@ mod cpu;
 mod instructions;
 mod interrupts;
 mod mmu;
+mod ppu;
 mod utils;
 
 use std::{cell::RefCell, rc::Rc};
@@ -16,6 +17,7 @@ use cpu::{Cpu, CPU_CLOCK_SPEED};
 use instructions::{execute, fetch, InstructionError};
 use interrupts::Interrupts;
 use mmu::Mmu;
+use ppu::Ppu;
 
 const FRAME_PER_SECOND: usize = 60;
 const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;
@@ -26,6 +28,7 @@ pub struct Core {
     boot_rom: Rc<RefCell<BootRom>>,
     cartridge: Rc<RefCell<Cartridge>>,
     interrupts: Rc<RefCell<Interrupts>>,
+    ppu: Rc<RefCell<Ppu>>,
     cpu: Cpu,
     mmu: Mmu,
 }
@@ -35,13 +38,15 @@ impl Core {
         let boot_rom = Rc::new(RefCell::new(BootRom::new()));
         let cartridge = Rc::new(RefCell::new(Cartridge::new()));
         let interrupts = Rc::new(RefCell::new(Interrupts::new()));
+        let ppu = Rc::new(RefCell::new(Ppu::new()));
 
         Self {
             boot_rom: boot_rom.clone(),
             cartridge: cartridge.clone(),
             interrupts: interrupts.clone(),
+            ppu: ppu.clone(),
             cpu: Cpu::new(),
-            mmu: Mmu::new(boot_rom, cartridge, interrupts),
+            mmu: Mmu::new(boot_rom, cartridge, interrupts, ppu),
         }
     }
 
