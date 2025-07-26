@@ -47,16 +47,24 @@ impl Interrupts {
         Self { enable: 0, flag: 0 }
     }
 
-    pub fn handle(&mut self, cpu: &mut Cpu, mmu: &mut Mmu) -> Option<u16> {
-        let triggered_interrupts = self.enable & self.flag;
+    fn pending(&self) -> u8 {
+        self.enable & self.flag
+    }
 
-        if triggered_interrupts == 0 {
+    pub fn has_pending(&self) -> bool {
+        self.pending() != 0
+    }
+
+    pub fn handle(&mut self, cpu: &mut Cpu, mmu: &mut Mmu) -> Option<u16> {
+        let pending_interrupts = self.pending();
+
+        if pending_interrupts == 0 {
             return None;
         }
 
         for source in InterruptSource::all() {
             let interrupt = 1 << source as u8;
-            let interrupt_triggered = (triggered_interrupts & interrupt) != 0;
+            let interrupt_triggered = (pending_interrupts & interrupt) != 0;
 
             if interrupt_triggered {
                 self.flag &= !interrupt;

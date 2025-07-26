@@ -20,6 +20,8 @@ use mmu::Mmu;
 const FRAME_PER_SECOND: usize = 60;
 const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;
 
+const HALT_CYCLES: usize = 4;
+
 pub struct Core {
     boot_rom: Rc<RefCell<BootRom>>,
     cartridge: Rc<RefCell<Cartridge>>,
@@ -58,25 +60,35 @@ impl Core {
     }
 
     pub fn step(&mut self) {
-        let mut cyles_this_frame = 0;
+        let mut cycles_this_frame = 0;
 
-        while cyles_this_frame < CYCLES_PER_FRAME {
-            if self.cpu.ime.is_enabled() {
-                let mut interrupts = self.interrupts.borrow_mut();
-                if let Some(cycles) = interrupts.handle(&mut self.cpu, &mut self.mmu) {
-                    cyles_this_frame += cycles as usize;
+        while cycles_this_frame < CYCLES_PER_FRAME {
+            if self.cpu.halted {
+                if self.interrupts.borrow().has_pending() {
+                    self.cpu.halt_bug = !self.cpu.ime.is_enabled();
+                    self.cpu.halted = false;
+                } else {
+                    cycles_this_frame += HALT_CYCLES;
                     continue;
                 }
             }
 
-            self.cpu.ime.process_pending();
+            if self.cpu.ime.is_enabled() {
+                let mut interrupts = self.interrupts.borrow_mut();
+                if let Some(cycles) = interrupts.handle(&mut self.cpu, &mut self.mmu) {
+                    cycles_this_frame += cycles as usize;
+                    continue;
+                }
+            }
+
+            self.cpu.ime.process_scheduled();
 
             let (table, opcode) = fetch(&mut self.cpu, &mut self.mmu);
             let result = execute(table, opcode, &mut self.cpu, &mut self.mmu);
 
             match result {
                 Ok(cycles) => {
-                    cyles_this_frame += cycles as usize;
+                    cycles_this_frame += cycles as usize;
                 }
                 Err(InstructionError::UnknownOpcode(opcode)) => {
                     error!(

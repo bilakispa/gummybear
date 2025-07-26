@@ -133,6 +133,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x73 => ldi_write(cpu, mmu, Indirect::HL.into(), Register::E.into()),
         0x74 => ldi_write(cpu, mmu, Indirect::HL.into(), Register::H.into()),
         0x75 => ldi_write(cpu, mmu, Indirect::HL.into(), Register::L.into()),
+        0x76 => halt(cpu),
         0x77 => ldi_write(cpu, mmu, Indirect::HL.into(), Register::A.into()),
         0x78 => ld_byte(cpu, mmu, Register::A, Register::B.into()),
         0x79 => ld_byte(cpu, mmu, Register::A, Register::C.into()),
@@ -263,6 +264,14 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
 
 fn nop() -> Result<u16, InstructionError> {
     info!("NOP");
+
+    Ok(4)
+}
+
+fn halt(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    info!("HALT");
+
+    cpu.halted = true;
 
     Ok(4)
 }

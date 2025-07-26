@@ -1,13 +1,13 @@
 pub struct InterruptMasterEnable {
     enabled: bool,
-    pending: bool,
+    scheduled: bool,
 }
 
 impl InterruptMasterEnable {
     pub fn new() -> Self {
         Self {
             enabled: false,
-            pending: false,
+            scheduled: false,
         }
     }
 
@@ -17,23 +17,24 @@ impl InterruptMasterEnable {
 
     pub fn enable(&mut self) {
         self.enabled = true;
-        self.pending = false;
+        self.scheduled = false;
     }
 
     pub fn disable(&mut self) {
         self.enabled = false;
-        self.pending = false;
+        self.scheduled = false;
     }
 
     pub fn schedule_enable(&mut self) {
-        if !self.pending {
-            self.pending = true;
+        if !self.scheduled {
+            self.scheduled = true;
         }
     }
 
-    pub fn process_pending(&mut self) {
-        if self.pending {
-            self.enable();
+    pub fn process_scheduled(&mut self) {
+        if self.scheduled {
+            self.enabled = true;
+            self.scheduled = false;
         }
     }
 }

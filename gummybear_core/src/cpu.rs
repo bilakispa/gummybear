@@ -9,6 +9,8 @@ pub const CPU_CLOCK_SPEED: usize = 4_194_304; // 4.194304 MHz
 pub struct Cpu {
     pub registers: Registers,
     pub ime: InterruptMasterEnable,
+    pub halted: bool,
+    pub halt_bug: bool,
 }
 
 impl Cpu {
@@ -16,6 +18,8 @@ impl Cpu {
         Self {
             registers: Registers::new(),
             ime: InterruptMasterEnable::new(),
+            halted: false,
+            halt_bug: false,
         }
     }
 }

@@ -18,7 +18,13 @@ pub enum InstructionError {
 
 pub fn fetch(cpu: &mut Cpu, mmu: &mut Mmu) -> (OpcodeTable, u8) {
     let mut table = OpcodeTable::Basic;
-    let mut opcode = read_byte_from_pc(cpu, mmu);
+    let mut opcode = mmu.read_byte(cpu.registers.pc);
+
+    if cpu.halt_bug {
+        cpu.halt_bug = false;
+    } else {
+        cpu.registers.pc = cpu.registers.pc.wrapping_add(1);
+    }
 
     if opcode == 0xCB {
         table = OpcodeTable::CB;
