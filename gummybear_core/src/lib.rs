@@ -65,6 +65,23 @@ impl Core {
         }
     }
 
+    pub fn run_frame(&mut self) {
+        let mut cycles_this_frame = 0;
+
+        while cycles_this_frame < CYCLES_PER_FRAME {
+            let cpu_cycles = self
+                .handle_halt()
+                .or_else(|| self.handle_interrupts())
+                .unwrap_or_else(|| step_instruction(&mut self.cpu, &mut self.mmu));
+
+            for _ in 0..PPU_CYCLES_PER_CPU_CYCLE {
+                self.ppu.borrow_mut().step();
+            }
+
+            cycles_this_frame += cpu_cycles as usize;
+        }
+    }
+
     fn handle_halt(&mut self) -> Option<u16> {
         if !self.cpu.halted {
             return None;
@@ -86,23 +103,6 @@ impl Core {
 
         let mut interrupts = self.interrupts.borrow_mut();
         interrupts.handle(&mut self.cpu, &mut self.mmu)
-    }
-
-    pub fn run_frame(&mut self) {
-        let mut cycles_this_frame = 0;
-
-        while cycles_this_frame < CYCLES_PER_FRAME {
-            let cpu_cycles = self
-                .handle_halt()
-                .or_else(|| self.handle_interrupts())
-                .unwrap_or_else(|| step_instruction(&mut self.cpu, &mut self.mmu));
-
-            for _ in 0..PPU_CYCLES_PER_CPU_CYCLE {
-                self.ppu.borrow_mut().step();
-            }
-
-            cycles_this_frame += cpu_cycles as usize;
-        }
     }
 }
 
