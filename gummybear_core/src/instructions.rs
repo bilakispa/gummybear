@@ -2,6 +2,8 @@ mod basic_instructions;
 mod cb_instructions;
 mod helpers;
 
+use log::error;
+
 use crate::{cpu::Cpu, mmu::Mmu};
 
 use helpers::read_byte_from_pc;
@@ -16,7 +18,25 @@ pub enum InstructionError {
     UnknownOpcode(u8),
 }
 
-pub fn fetch(cpu: &mut Cpu, mmu: &mut Mmu) -> (OpcodeTable, u8) {
+pub fn step_instruction(cpu: &mut Cpu, mmu: &mut Mmu) -> u16 {
+    cpu.ime.process_scheduled();
+
+    let (table, opcode) = fetch(cpu, mmu);
+    let result = execute(table, opcode, cpu, mmu);
+
+    match result {
+        Ok(cycles) => cycles,
+        Err(InstructionError::UnknownOpcode(opcode)) => {
+            error!(
+                "Unknown opcode: 0x{:02x} skipping. (PC: {:x})",
+                opcode, cpu.registers.pc
+            );
+            1
+        }
+    }
+}
+
+fn fetch(cpu: &mut Cpu, mmu: &mut Mmu) -> (OpcodeTable, u8) {
     let mut table = OpcodeTable::Basic;
     let mut opcode = mmu.read_byte(cpu.registers.pc);
 
@@ -34,7 +54,7 @@ pub fn fetch(cpu: &mut Cpu, mmu: &mut Mmu) -> (OpcodeTable, u8) {
     (table, opcode)
 }
 
-pub fn execute(
+fn execute(
     table: OpcodeTable,
     opcode: u8,
     cpu: &mut Cpu,

@@ -20,4 +20,6 @@ impl Ppu {
             lcdc: LCDControl::new(),
         }
     }
+
+    pub fn step(&mut self) {}
 }

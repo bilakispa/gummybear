@@ -14,15 +14,16 @@ use log::{error, info};
 use boot_rom::BootRom;
 use cartridge::Cartridge;
 use cpu::{Cpu, CPU_CLOCK_SPEED};
-use instructions::{execute, fetch, InstructionError};
+use instructions::step_instruction;
 use interrupts::Interrupts;
 use mmu::Mmu;
 use ppu::Ppu;
 
 const FRAME_PER_SECOND: usize = 60;
 const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;
+const PPU_CYCLES_PER_CPU_CYCLE: usize = 4;
 
-const HALT_CYCLES: usize = 4;
+const HALT_CYCLES: u16 = 4;
 
 pub struct Core {
     boot_rom: Rc<RefCell<BootRom>>,
@@ -64,44 +65,43 @@ impl Core {
         }
     }
 
-    pub fn step(&mut self) {
+    fn handle_halt(&mut self) -> Option<u16> {
+        if !self.cpu.halted {
+            return None;
+        }
+
+        if self.interrupts.borrow().has_pending() {
+            self.cpu.halt_bug = !self.cpu.ime.is_enabled();
+            self.cpu.halted = false;
+            return None;
+        }
+
+        Some(HALT_CYCLES)
+    }
+
+    fn handle_interrupts(&mut self) -> Option<u16> {
+        if !self.cpu.ime.is_enabled() {
+            return None;
+        }
+
+        let mut interrupts = self.interrupts.borrow_mut();
+        interrupts.handle(&mut self.cpu, &mut self.mmu)
+    }
+
+    pub fn run_frame(&mut self) {
         let mut cycles_this_frame = 0;
 
         while cycles_this_frame < CYCLES_PER_FRAME {
-            if self.cpu.halted {
-                if self.interrupts.borrow().has_pending() {
-                    self.cpu.halt_bug = !self.cpu.ime.is_enabled();
-                    self.cpu.halted = false;
-                } else {
-                    cycles_this_frame += HALT_CYCLES;
-                    continue;
-                }
+            let cpu_cycles = self
+                .handle_halt()
+                .or_else(|| self.handle_interrupts())
+                .unwrap_or_else(|| step_instruction(&mut self.cpu, &mut self.mmu));
+
+            for _ in 0..PPU_CYCLES_PER_CPU_CYCLE {
+                self.ppu.borrow_mut().step();
             }
 
-            if self.cpu.ime.is_enabled() {
-                let mut interrupts = self.interrupts.borrow_mut();
-                if let Some(cycles) = interrupts.handle(&mut self.cpu, &mut self.mmu) {
-                    cycles_this_frame += cycles as usize;
-                    continue;
-                }
-            }
-
-            self.cpu.ime.process_scheduled();
-
-            let (table, opcode) = fetch(&mut self.cpu, &mut self.mmu);
-            let result = execute(table, opcode, &mut self.cpu, &mut self.mmu);
-
-            match result {
-                Ok(cycles) => {
-                    cycles_this_frame += cycles as usize;
-                }
-                Err(InstructionError::UnknownOpcode(opcode)) => {
-                    error!(
-                        "Unknown opcode: 0x{:02x} skipping. (PC: {:x})",
-                        opcode, self.cpu.registers.pc
-                    );
-                }
-            }
+            cycles_this_frame += cpu_cycles as usize;
         }
     }
 }

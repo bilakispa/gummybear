@@ -36,7 +36,7 @@ pub fn render(core: &mut Core) {
             }
         }
 
-        core.step();
+        core.run_frame();
 
         // Enforce ~59.7 FPS (16.74 ms per frame)
         std::thread::sleep(std::time::Duration::from_micros(16_741));
