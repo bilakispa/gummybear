@@ -32,6 +32,12 @@ impl LCDStatus {
     }
 }
 
+impl Default for LCDStatus {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl From<LCDStatus> for u8 {
     fn from(status: LCDStatus) -> Self {
         status.ppu_mode as u8
