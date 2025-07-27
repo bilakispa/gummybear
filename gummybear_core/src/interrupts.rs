@@ -1,41 +1,12 @@
+mod interrupt_source;
+
 use crate::{cpu::Cpu, mmu::Mmu, utils::push_to_stack};
+use interrupt_source::InterruptSource;
 
 pub const INTERRUPT_ENABLE: usize = 0xFF0F;
 pub const INTERRUPT_FLAG: usize = 0xFFFF;
 
 const INTERRUPT_TRIGGERED_CYCLES: u16 = 20;
-
-#[derive(Clone, Copy)]
-#[repr(u8)]
-enum InterruptSource {
-    VBlank,
-    LCDStat,
-    Timer,
-    Serial,
-    Joypad,
-}
-
-impl InterruptSource {
-    fn address(self) -> u16 {
-        match self {
-            InterruptSource::VBlank => 0x40,
-            InterruptSource::LCDStat => 0x48,
-            InterruptSource::Timer => 0x50,
-            InterruptSource::Serial => 0x58,
-            InterruptSource::Joypad => 0x60,
-        }
-    }
-
-    fn all() -> [InterruptSource; 5] {
-        [
-            InterruptSource::VBlank,
-            InterruptSource::LCDStat,
-            InterruptSource::Timer,
-            InterruptSource::Serial,
-            InterruptSource::Joypad,
-        ]
-    }
-}
 
 pub struct Interrupts {
     pub enable: u8,
