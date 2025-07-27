@@ -15,7 +15,7 @@ pub struct LCDControl {
     tile_data_select: TileDataSelect,
     window_enabled: bool,
     window_tilemap: Tilemap,
-    lcd_enabled: bool,
+    pub lcd_enabled: bool,
 }
 
 impl LCDControl {

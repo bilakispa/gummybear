@@ -5,7 +5,7 @@ use log::error;
 use crate::boot_rom::{BootRom, BOOT_ROM_END, BOOT_ROM_START};
 use crate::cartridge::{Cartridge, BANK0_END, BANK0_START, BANKN_END, BANKN_START};
 use crate::interrupts::{Interrupts, INTERRUPT_ENABLE, INTERRUPT_FLAG};
-use crate::ppu::{Ppu, LCDC_ADDRESS, VRAM_END, VRAM_START};
+use crate::ppu::{Ppu, LCDC_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START};
 
 pub struct Mmu {
     boot_rom_enabled: bool,
@@ -42,6 +42,7 @@ impl Mmu {
             BANKN_START..=BANKN_END => self.cartridge.borrow().bankn[address - BANKN_START],
             VRAM_START..=VRAM_END => self.ppu.borrow().vram[address - VRAM_START],
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
+            STAT_ADDRESS => self.ppu.borrow().stat.into(),
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
             _ => 0,
@@ -67,6 +68,7 @@ impl Mmu {
             }
             VRAM_START..=VRAM_END => self.ppu.borrow_mut().vram[address - VRAM_START] = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
+            STAT_ADDRESS => self.ppu.borrow_mut().stat.write(value),
             INTERRUPT_ENABLE => self.interrupts.borrow_mut().enable = value,
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             _ => error!(
