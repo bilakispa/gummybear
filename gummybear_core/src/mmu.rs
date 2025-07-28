@@ -5,7 +5,7 @@ use log::error;
 use crate::boot_rom::{BootRom, BOOT_ROM_END, BOOT_ROM_START};
 use crate::cartridge::{Cartridge, BANK0_END, BANK0_START, BANKN_END, BANKN_START};
 use crate::interrupts::{Interrupts, INTERRUPT_ENABLE, INTERRUPT_FLAG};
-use crate::ppu::{Ppu, LCDC_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START};
+use crate::ppu::{Ppu, LCDC_ADDRESS, LYC_ADDRESS, LY_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START};
 
 pub struct Mmu {
     boot_rom_enabled: bool,
@@ -43,6 +43,8 @@ impl Mmu {
             VRAM_START..=VRAM_END => self.ppu.borrow().vram[address - VRAM_START],
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
             STAT_ADDRESS => self.ppu.borrow().stat.into(),
+            LY_ADDRESS => self.ppu.borrow().ly,
+            LYC_ADDRESS => self.ppu.borrow().lyc,
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
             _ => 0,
@@ -69,6 +71,13 @@ impl Mmu {
             VRAM_START..=VRAM_END => self.ppu.borrow_mut().vram[address - VRAM_START] = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
             STAT_ADDRESS => self.ppu.borrow_mut().stat.write(value),
+            LY_ADDRESS => {
+                error!(
+                    "Cannot write to to read-only LY register at address: 0x{:04x} value: 0x{:x}",
+                    address, value
+                );
+            }
+            LYC_ADDRESS => self.ppu.borrow_mut().lyc = value,
             INTERRUPT_ENABLE => self.interrupts.borrow_mut().enable = value,
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             _ => error!(

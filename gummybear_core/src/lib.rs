@@ -74,8 +74,9 @@ impl Core {
                 .or_else(|| self.handle_interrupts())
                 .unwrap_or_else(|| step_instruction(&mut self.cpu, &mut self.mmu));
 
+            let mut interrupts = self.interrupts.borrow_mut();
             for _ in 0..PPU_CYCLES_PER_CPU_CYCLE {
-                self.ppu.borrow_mut().step();
+                self.ppu.borrow_mut().step(&mut interrupts);
             }
 
             cycles_this_frame += cpu_cycles as usize;
@@ -101,8 +102,9 @@ impl Core {
             return None;
         }
 
-        let mut interrupts = self.interrupts.borrow_mut();
-        interrupts.handle(&mut self.cpu, &mut self.mmu)
+        self.interrupts
+            .borrow_mut()
+            .handle(&mut self.cpu, &mut self.mmu)
     }
 }
 

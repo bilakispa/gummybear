@@ -1,4 +1,4 @@
-mod interrupt_source;
+pub mod interrupt_source;
 
 use crate::{cpu::Cpu, mmu::Mmu, utils::push_to_stack};
 use interrupt_source::InterruptSource;
@@ -18,12 +18,13 @@ impl Interrupts {
         Self { enable: 0, flag: 0 }
     }
 
-    fn pending(&self) -> u8 {
-        self.enable & self.flag
-    }
-
     pub fn has_pending(&self) -> bool {
         self.pending() != 0
+    }
+
+    pub fn request(&mut self, source: InterruptSource) {
+        let interrupt = 1 << source as u8;
+        self.flag |= interrupt;
     }
 
     pub fn handle(&mut self, cpu: &mut Cpu, mmu: &mut Mmu) -> Option<u16> {
@@ -51,5 +52,9 @@ impl Interrupts {
         }
 
         None
+    }
+
+    fn pending(&self) -> u8 {
+        self.enable & self.flag
     }
 }

@@ -1,10 +1,10 @@
-mod ppu_mode;
+pub mod ppu_mode;
 
 use ppu_mode::PPUMode;
 
 #[derive(Clone, Copy)]
 pub struct LCDStatus {
-    ppu_mode: PPUMode,
+    pub ppu_mode: PPUMode,
     coincidence_flag: bool,
     h_blank_select: bool,
     v_blank_select: bool,
@@ -29,6 +29,11 @@ impl LCDStatus {
         self.v_blank_select = (value & 0x10) != 0;
         self.oam_search_select = (value & 0x20) != 0;
         self.coincidence_select = (value & 0x40) != 0;
+    }
+
+    pub fn check_coincidence(&mut self, ly: u8, lyc: u8) -> bool {
+        self.coincidence_flag = ly == lyc;
+        self.coincidence_flag && self.coincidence_select
     }
 }
 
