@@ -1,11 +1,13 @@
 mod lcd_control;
 mod lcd_status;
+mod renderer;
 
 use lcd_control::LCDControl;
 use lcd_status::{
     ppu_mode::{PPUMode, DRAWING_CYCLES, HBLANK_CYCLES, OAM_CYCLES, VBLANK_CYCLES},
     LCDStatus,
 };
+use renderer::{Renderer, SCREEN_HEIGHT};
 
 use crate::interrupts::{interrupt_source::InterruptSource, Interrupts};
 
@@ -15,15 +17,16 @@ const VRAM_SIZE: usize = VRAM_END - VRAM_START + 1;
 
 pub const LCDC_ADDRESS: usize = 0xFF40;
 pub const STAT_ADDRESS: usize = 0xFF41;
+pub const SCY_ADDRESS: usize = 0xFF42;
+pub const SCX_ADDRESS: usize = 0xFF43;
 pub const LY_ADDRESS: usize = 0xFF44;
 pub const LYC_ADDRESS: usize = 0xFF45;
 
 const TOTAL_SCANLINES: u8 = 154;
-const SCREEN_WIDTH: u8 = 160;
-const SCREEN_HEIGHT: u8 = 144;
 
 pub struct Ppu {
     clock: u16,
+    pub renderer: Renderer,
     pub vram: [u8; VRAM_SIZE],
     pub lcdc: LCDControl,
     pub stat: LCDStatus,
@@ -35,6 +38,7 @@ impl Ppu {
     pub fn new() -> Self {
         Self {
             clock: 0,
+            renderer: Renderer::new(),
             vram: [0; VRAM_SIZE],
             lcdc: LCDControl::new(),
             stat: LCDStatus::new(),
@@ -67,7 +71,7 @@ impl Ppu {
             interrupts.request(InterruptSource::LCDStat);
         }
 
-        if self.ly == SCREEN_HEIGHT {
+        if self.ly == SCREEN_HEIGHT as u8 {
             self.stat.ppu_mode = PPUMode::VBlank;
 
             interrupts.request(InterruptSource::VBlank);
@@ -99,10 +103,7 @@ impl Ppu {
         self.clock = 0;
         self.stat.ppu_mode = PPUMode::HBlank;
 
-        self.render_scanline();
-    }
-
-    fn render_scanline(&mut self) {
-        // TODO: render scanline logic
+        self.renderer
+            .render_scanline(&mut self.lcdc, &self.vram, self.ly);
     }
 }

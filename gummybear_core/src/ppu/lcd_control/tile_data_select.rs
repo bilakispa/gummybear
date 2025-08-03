@@ -5,6 +5,12 @@ pub enum TileDataSelect {
     _8000 = 1,
 }
 
+impl TileDataSelect {
+    pub fn is_signed_address(&self) -> bool {
+        matches!(self, TileDataSelect::_8800)
+    }
+}
+
 impl From<bool> for TileDataSelect {
     fn from(value: bool) -> Self {
         match value {

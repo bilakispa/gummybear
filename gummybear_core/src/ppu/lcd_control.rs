@@ -8,11 +8,11 @@ use tilemap::Tilemap;
 
 #[derive(Clone, Copy)]
 pub struct LCDControl {
-    background_priority: bool,
+    pub background_display: bool,
     obj_enabled: bool,
     obj_size: OBJSize,
-    background_tilemap: Tilemap,
-    tile_data_select: TileDataSelect,
+    pub background_tilemap: Tilemap,
+    pub tile_data_select: TileDataSelect,
     window_enabled: bool,
     window_tilemap: Tilemap,
     pub lcd_enabled: bool,
@@ -21,7 +21,7 @@ pub struct LCDControl {
 impl LCDControl {
     pub fn new() -> Self {
         Self {
-            background_priority: true,
+            background_display: true,
             obj_enabled: false,
             obj_size: OBJSize::from(false),
             background_tilemap: Tilemap::from(false),
@@ -42,7 +42,7 @@ impl Default for LCDControl {
 impl From<u8> for LCDControl {
     fn from(value: u8) -> Self {
         Self {
-            background_priority: (value & 0x01) != 0,
+            background_display: (value & 0x01) != 0,
             obj_enabled: (value & 0x02) != 0,
             obj_size: OBJSize::from((value & 0x04) != 0),
             background_tilemap: Tilemap::from((value & 0x08) != 0),
@@ -56,7 +56,7 @@ impl From<u8> for LCDControl {
 
 impl From<LCDControl> for u8 {
     fn from(value: LCDControl) -> Self {
-        value.background_priority as u8
+        value.background_display as u8
             | (value.obj_enabled as u8) << 1
             | (value.obj_size as u8) << 2
             | (value.background_tilemap as u8) << 3

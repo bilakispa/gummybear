@@ -13,3 +13,12 @@ impl From<bool> for Tilemap {
         }
     }
 }
+
+impl From<Tilemap> for u16 {
+    fn from(value: Tilemap) -> Self {
+        match value {
+            Tilemap::_9800 => 0x9800,
+            Tilemap::_9C00 => 0x9C00,
+        }
+    }
+}
