@@ -1120,12 +1120,13 @@ fn rst(cpu: &mut Cpu, mmu: &mut Mmu, address: RstAddress) -> Result<u16, Instruc
 
 fn rla(cpu: &mut Cpu) -> Result<u16, InstructionError> {
     let flags = &mut cpu.registers.af.f;
+    let carry = flags.c as u8;
+
     flags.z = false;
     flags.n = false;
     flags.h = false;
     flags.set_carry_from_bit(cpu.registers.af.a, 7);
 
-    let carry = flags.c as u8;
     cpu.registers.af.a = (cpu.registers.af.a << 1) | carry;
 
     info!("RLA");
@@ -1149,12 +1150,13 @@ fn rlca(cpu: &mut Cpu) -> Result<u16, InstructionError> {
 
 fn rra(cpu: &mut Cpu) -> Result<u16, InstructionError> {
     let flags = &mut cpu.registers.af.f;
+    let carry = flags.c as u8;
+
     flags.z = false;
     flags.n = false;
     flags.h = false;
     flags.set_carry_from_bit(cpu.registers.af.a, 0);
 
-    let carry = flags.c as u8;
     cpu.registers.af.a = (cpu.registers.af.a >> 1) | (carry << 7);
 
     info!("RRA");
