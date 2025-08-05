@@ -1,6 +1,6 @@
 use crate::ppu::{lcd_control::LCDControl, VRAM_START};
 
-const SCREEN_WIDTH: usize = 160;
+pub const SCREEN_WIDTH: usize = 160;
 pub const SCREEN_HEIGHT: usize = 144;
 
 const TILE_SIZE: u8 = 8;
@@ -9,10 +9,13 @@ const BYTES_PER_TILE: usize = 16;
 const TILE_MAP_WIDTH: u16 = 32;
 const TILE_INDEX_SIGNED_OFFSET: i16 = 128;
 
+pub type Framebuffer = [[u8; SCREEN_WIDTH]; SCREEN_HEIGHT];
+
 pub struct Renderer {
-    pub framebuffer: [[u8; SCREEN_WIDTH]; SCREEN_HEIGHT],
+    pub framebuffer: Framebuffer,
     pub scy: u8,
     pub scx: u8,
+    pub bgp: u8,
 }
 
 impl Renderer {
@@ -35,7 +38,9 @@ impl Renderer {
             let (byte1, byte2) = Self::fetch_tile_line(vram, tile_index, line);
             let pixel_value = Self::extract_pixel_value(byte1, byte2, pixel);
 
-            self.framebuffer[ly][screen_x] = pixel_value;
+            let color_index = self.apply_bg_pallete(pixel_value);
+
+            self.framebuffer[ly][screen_x] = color_index;
         }
     }
 
@@ -73,12 +78,17 @@ impl Renderer {
     }
 
     fn extract_pixel_value(byte1: u8, byte2: u8, pixel: u8) -> u8 {
-        let low = (byte1 >> pixel) & 1;
-        let high = (byte2 >> pixel) & 1;
+        let bit = 7 - pixel;
+        let low = (byte1 >> bit) & 1;
+        let high = (byte2 >> bit) & 1;
 
         (high << 1) | low
     }
 
+    fn apply_bg_pallete(&self, pixel_value: u8) -> u8 {
+        let shift = pixel_value * 2;
+        (self.bgp >> shift) & 0b11
+    }
 }
 
 impl Default for Renderer {
@@ -87,6 +97,7 @@ impl Default for Renderer {
             framebuffer: [[0; SCREEN_WIDTH]; SCREEN_HEIGHT],
             scy: 0,
             scx: 0,
+            bgp: 0b11111100,
         }
     }
 }

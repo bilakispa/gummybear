@@ -17,7 +17,9 @@ use cpu::{Cpu, CPU_CLOCK_SPEED};
 use instructions::step_instruction;
 use interrupts::Interrupts;
 use mmu::Mmu;
-use ppu::Ppu;
+use ppu::{renderer::Framebuffer, Ppu};
+
+pub use ppu::renderer::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
 const FRAME_PER_SECOND: usize = 60;
 const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;
@@ -65,7 +67,7 @@ impl Core {
         }
     }
 
-    pub fn run_frame(&mut self) {
+    pub fn run_frame(&mut self) -> Framebuffer {
         let mut cycles_this_frame = 0;
 
         while cycles_this_frame < CYCLES_PER_FRAME {
@@ -75,12 +77,16 @@ impl Core {
                 .unwrap_or_else(|| step_instruction(&mut self.cpu, &mut self.mmu));
 
             let mut interrupts = self.interrupts.borrow_mut();
+            let mut ppu = self.ppu.borrow_mut();
+
             for _ in 0..PPU_CYCLES_PER_CPU_CYCLE {
-                self.ppu.borrow_mut().step(&mut interrupts);
+                ppu.step(&mut interrupts);
             }
 
             cycles_this_frame += cpu_cycles as usize;
         }
+
+        self.ppu.borrow().renderer.framebuffer
     }
 
     fn handle_halt(&mut self) -> Option<u16> {

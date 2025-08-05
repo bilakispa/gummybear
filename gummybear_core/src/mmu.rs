@@ -6,9 +6,17 @@ use crate::boot_rom::{BootRom, BOOT_ROM_END, BOOT_ROM_START};
 use crate::cartridge::{Cartridge, BANK0_END, BANK0_START, BANKN_END, BANKN_START};
 use crate::interrupts::{Interrupts, INTERRUPT_ENABLE, INTERRUPT_FLAG};
 use crate::ppu::{
-    Ppu, LCDC_ADDRESS, LYC_ADDRESS, LY_ADDRESS, SCX_ADDRESS, SCY_ADDRESS, STAT_ADDRESS, VRAM_END,
-    VRAM_START,
+    Ppu, BGP_ADDRESS, LCDC_ADDRESS, LYC_ADDRESS, LY_ADDRESS, OAM_END, OAM_START, SCX_ADDRESS,
+    SCY_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START,
 };
+
+const WRAM_START: usize = 0xC000;
+const WRAM_END: usize = 0xDFFF;
+const WRAM_SIZE: usize = WRAM_END - WRAM_START + 1;
+
+const HRAM_START: usize = 0xFF80;
+const HRAM_END: usize = 0xFFFE;
+const HRAM_SIZE: usize = HRAM_END - HRAM_START + 1;
 
 pub struct Mmu {
     boot_rom_enabled: bool,
@@ -16,6 +24,8 @@ pub struct Mmu {
     cartridge: Rc<RefCell<Cartridge>>,
     interrupts: Rc<RefCell<Interrupts>>,
     ppu: Rc<RefCell<Ppu>>,
+    wram: [u8; WRAM_SIZE],
+    hram: [u8; HRAM_SIZE],
 }
 
 impl Mmu {
@@ -31,6 +41,8 @@ impl Mmu {
             cartridge,
             interrupts,
             ppu,
+            wram: [0; WRAM_SIZE],
+            hram: [0; HRAM_SIZE],
         }
     }
 
@@ -44,14 +56,18 @@ impl Mmu {
             BANK0_START..=BANK0_END => self.cartridge.borrow().bank0[address - BANK0_START],
             BANKN_START..=BANKN_END => self.cartridge.borrow().bankn[address - BANKN_START],
             VRAM_START..=VRAM_END => self.ppu.borrow().vram[address - VRAM_START],
+            WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
+            OAM_START..=OAM_END => self.ppu.borrow().oam[address - OAM_START],
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
             STAT_ADDRESS => self.ppu.borrow().stat.into(),
             SCY_ADDRESS => self.ppu.borrow().renderer.scy,
             SCX_ADDRESS => self.ppu.borrow().renderer.scx,
             LY_ADDRESS => self.ppu.borrow().ly,
             LYC_ADDRESS => self.ppu.borrow().lyc,
+            BGP_ADDRESS => self.ppu.borrow().renderer.bgp,
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
+            HRAM_START..=HRAM_END => self.hram[address - HRAM_START],
             _ => 0,
         }
     }
@@ -74,6 +90,8 @@ impl Mmu {
                 self.cartridge.borrow_mut().bankn[address - BANKN_START] = value
             }
             VRAM_START..=VRAM_END => self.ppu.borrow_mut().vram[address - VRAM_START] = value,
+            WRAM_START..=WRAM_END => self.wram[address - WRAM_START] = value,
+            OAM_START..=OAM_END => self.ppu.borrow_mut().oam[address - OAM_START] = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
             STAT_ADDRESS => self.ppu.borrow_mut().stat.write(value),
             SCY_ADDRESS => self.ppu.borrow_mut().renderer.scy = value,
@@ -85,8 +103,10 @@ impl Mmu {
                 );
             }
             LYC_ADDRESS => self.ppu.borrow_mut().lyc = value,
+            BGP_ADDRESS => self.ppu.borrow_mut().renderer.bgp = value,
             INTERRUPT_ENABLE => self.interrupts.borrow_mut().enable = value,
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
+            HRAM_START..=HRAM_END => self.hram[address - HRAM_START] = value,
             _ => warn!(
                 "Cannot write to address: 0x{:04x} value: 0x{:x}",
                 address, value
