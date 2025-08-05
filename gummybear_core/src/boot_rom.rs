@@ -7,12 +7,6 @@ pub struct BootRom {
 }
 
 impl BootRom {
-    pub fn new() -> Self {
-        Self {
-            data: [0; BOOT_ROM_SIZE],
-        }
-    }
-
     pub fn load(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() > BOOT_ROM_SIZE {
             return Err("Boot ROM size exceeds maximum size".into());
@@ -21,5 +15,13 @@ impl BootRom {
         self.data[..data.len()].copy_from_slice(data);
 
         Ok(())
+    }
+}
+
+impl Default for BootRom {
+    fn default() -> Self {
+        Self {
+            data: [0; BOOT_ROM_SIZE],
+        }
     }
 }

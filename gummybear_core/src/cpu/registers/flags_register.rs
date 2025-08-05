@@ -11,7 +11,7 @@ impl From<Flag> for u8 {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct FlagsRegister {
     pub z: bool,
     pub n: bool,
@@ -20,15 +20,6 @@ pub struct FlagsRegister {
 }
 
 impl FlagsRegister {
-    pub fn new() -> Self {
-        Self {
-            z: false,
-            n: false,
-            h: false,
-            c: false,
-        }
-    }
-
     pub fn check_zero(&mut self, value: u8) {
         self.z = value == 0;
     }
@@ -59,12 +50,6 @@ impl FlagsRegister {
 
     pub fn check_carry_add_low_byte(&mut self, lhs: u16, rhs: u8) {
         self.c = (lhs & 0xFF) + rhs as u16 > 0xFF;
-    }
-}
-
-impl Default for FlagsRegister {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

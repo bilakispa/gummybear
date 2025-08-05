@@ -16,14 +16,6 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new() -> Self {
-        Self {
-            framebuffer: [[0; SCREEN_WIDTH]; SCREEN_HEIGHT],
-            scy: 0,
-            scx: 0,
-        }
-    }
-
     pub fn render_scanline(&mut self, lcdc: &mut LCDControl, vram: &[u8], ly: u8) {
         if !lcdc.background_display {
             return;
@@ -85,5 +77,16 @@ impl Renderer {
         let high = (byte2 >> pixel) & 1;
 
         (high << 1) | low
+    }
+
+}
+
+impl Default for Renderer {
+    fn default() -> Self {
+        Self {
+            framebuffer: [[0; SCREEN_WIDTH]; SCREEN_HEIGHT],
+            scy: 0,
+            scx: 0,
+        }
     }
 }

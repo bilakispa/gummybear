@@ -36,17 +36,17 @@ pub struct Core {
 
 impl Core {
     pub fn new() -> Self {
-        let boot_rom = Rc::new(RefCell::new(BootRom::new()));
-        let cartridge = Rc::new(RefCell::new(Cartridge::new()));
-        let interrupts = Rc::new(RefCell::new(Interrupts::new()));
-        let ppu = Rc::new(RefCell::new(Ppu::new()));
+        let boot_rom = Rc::new(RefCell::new(BootRom::default()));
+        let cartridge = Rc::new(RefCell::new(Cartridge::default()));
+        let interrupts = Rc::new(RefCell::new(Interrupts::default()));
+        let ppu = Rc::new(RefCell::new(Ppu::default()));
 
         Self {
             boot_rom: boot_rom.clone(),
             cartridge: cartridge.clone(),
             interrupts: interrupts.clone(),
             ppu: ppu.clone(),
-            cpu: Cpu::new(),
+            cpu: Cpu::default(),
             mmu: Mmu::new(boot_rom, cartridge, interrupts, ppu),
         }
     }

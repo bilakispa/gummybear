@@ -18,8 +18,8 @@ pub struct LCDControl {
     pub lcd_enabled: bool,
 }
 
-impl LCDControl {
-    pub fn new() -> Self {
+impl Default for LCDControl {
+    fn default() -> Self {
         Self {
             background_display: true,
             obj_enabled: false,
@@ -30,12 +30,6 @@ impl LCDControl {
             window_tilemap: Tilemap::from(false),
             lcd_enabled: true,
         }
-    }
-}
-
-impl Default for LCDControl {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

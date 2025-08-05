@@ -1,16 +1,10 @@
+#[derive(Default)]
 pub struct InterruptMasterEnable {
     enabled: bool,
     scheduled: bool,
 }
 
 impl InterruptMasterEnable {
-    pub fn new() -> Self {
-        Self {
-            enabled: false,
-            scheduled: false,
-        }
-    }
-
     pub fn is_enabled(&self) -> bool {
         self.enabled
     }

@@ -8,16 +8,13 @@ pub const INTERRUPT_FLAG: usize = 0xFFFF;
 
 const INTERRUPT_TRIGGERED_CYCLES: u16 = 20;
 
+#[derive(Default)]
 pub struct Interrupts {
     pub enable: u8,
     pub flag: u8,
 }
 
 impl Interrupts {
-    pub fn new() -> Self {
-        Self { enable: 0, flag: 0 }
-    }
-
     pub fn has_pending(&self) -> bool {
         self.pending() != 0
     }

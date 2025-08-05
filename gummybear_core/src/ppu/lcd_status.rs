@@ -13,17 +13,6 @@ pub struct LCDStatus {
 }
 
 impl LCDStatus {
-    pub fn new() -> Self {
-        Self {
-            ppu_mode: PPUMode::HBlank,
-            coincidence_flag: false,
-            h_blank_select: false,
-            v_blank_select: false,
-            oam_search_select: false,
-            coincidence_select: false,
-        }
-    }
-
     pub fn write(&mut self, value: u8) {
         self.h_blank_select = (value & 0x08) != 0;
         self.v_blank_select = (value & 0x10) != 0;
@@ -39,7 +28,14 @@ impl LCDStatus {
 
 impl Default for LCDStatus {
     fn default() -> Self {
-        Self::new()
+        Self {
+            ppu_mode: PPUMode::HBlank,
+            coincidence_flag: false,
+            h_blank_select: false,
+            v_blank_select: false,
+            oam_search_select: false,
+            coincidence_select: false,
+        }
     }
 }
 

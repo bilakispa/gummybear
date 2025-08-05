@@ -1,15 +1,5 @@
-pub trait WordRegister {
-    fn new() -> Self;
-}
-
 macro_rules! impl_word_register {
     ($register:ty, $high:ident, $low:ident) => {
-        impl WordRegister for $register {
-            fn new() -> Self {
-                Self { $high: 0, $low: 0 }
-            }
-        }
-
         impl From<u16> for $register {
             fn from(value: u16) -> Self {
                 Self {

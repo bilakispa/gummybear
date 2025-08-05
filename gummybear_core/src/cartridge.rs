@@ -12,13 +12,6 @@ pub struct Cartridge {
 }
 
 impl Cartridge {
-    pub fn new() -> Self {
-        Self {
-            bank0: [0; BANK0_SIZE],
-            bankn: [0; BANKN_SIZE],
-        }
-    }
-
     pub fn load(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < self.bank0.len() {
             return Err("Wrong file size of cartridge rom".into());
@@ -32,5 +25,14 @@ impl Cartridge {
         }
 
         Ok(())
+    }
+}
+
+impl Default for Cartridge {
+    fn default() -> Self {
+        Self {
+            bank0: [0; BANK0_SIZE],
+            bankn: [0; BANKN_SIZE],
+        }
     }
 }

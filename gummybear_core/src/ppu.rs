@@ -35,18 +35,6 @@ pub struct Ppu {
 }
 
 impl Ppu {
-    pub fn new() -> Self {
-        Self {
-            clock: 0,
-            renderer: Renderer::new(),
-            vram: [0; VRAM_SIZE],
-            lcdc: LCDControl::new(),
-            stat: LCDStatus::new(),
-            ly: 0,
-            lyc: 0,
-        }
-    }
-
     pub fn step(&mut self, interrupts: &mut Interrupts) {
         if !self.lcdc.lcd_enabled {
             return;
@@ -105,5 +93,19 @@ impl Ppu {
 
         self.renderer
             .render_scanline(&mut self.lcdc, &self.vram, self.ly);
+    }
+}
+
+impl Default for Ppu {
+    fn default() -> Self {
+        Self {
+            clock: 0,
+            renderer: Renderer::default(),
+            vram: [0; VRAM_SIZE],
+            lcdc: LCDControl::default(),
+            stat: LCDStatus::default(),
+            ly: 0,
+            lyc: 0,
+        }
     }
 }
