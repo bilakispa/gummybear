@@ -1,22 +1,25 @@
+mod cli;
 mod file;
 mod sdl;
 
-use std::env;
-
+use cli::Args;
 use gummybear_core::Core;
+use log::error;
 
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     env_logger::init();
 
-    let args = env::args().collect::<Vec<String>>();
+    let args = Args::parse();
 
-    if args.len() != 3 {
-        eprintln!("Usage: {} <boot_rom_path> <cartridge_rom_path>", args[0]);
-        std::process::exit(1);
-    }
+    let boot_rom = file::load_file(&args.bios).map_err(|e| {
+        error!("Failed to load BIOS '{}': {}", args.bios.display(), e);
+        e
+    })?;
 
-    let boot_rom = file::load_file(&args[1]);
-    let cartridge_rom = file::load_file(&args[2]);
+    let cartridge_rom = file::load_file(&args.rom).map_err(|e| {
+        error!("Failed to load ROM '{}': {}", args.rom.display(), e);
+        e
+    })?;
 
     let mut core = Core::new();
 
@@ -24,4 +27,5 @@ fn main() {
     core.load_cartridge(cartridge_rom);
 
     sdl::render(&mut core);
+    Ok(())
 }
