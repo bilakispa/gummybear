@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     core.load_boot_rom(boot_rom);
     core.load_cartridge(cartridge_rom);
 
-    let mut display = Display::new(4)?;
+    let mut display = Display::new(args.scale)?;
     display.run(&mut core)?;
 
     Ok(())
