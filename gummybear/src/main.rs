@@ -1,10 +1,13 @@
 mod cli;
+mod display;
 mod file;
-mod sdl;
 
 use cli::Args;
-use gummybear_core::Core;
 use log::error;
+
+use gummybear_core::Core;
+
+use display::Display;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     env_logger::init();
@@ -26,6 +29,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     core.load_boot_rom(boot_rom);
     core.load_cartridge(cartridge_rom);
 
-    sdl::render(&mut core);
+    let mut display = Display::new(args.scale)?;
+    display.run(&mut core)?;
+
     Ok(())
 }
