@@ -23,22 +23,22 @@ const GRAYSCALE_RGB: [(u8, u8, u8); 4] = [
 const BYTES_PER_PIXEL: usize = 3;
 
 pub struct Display {
-    scale: u32,
+    scaled_width: u32,
+    scaled_height: u32,
     canvas: Canvas<Window>,
     event_pump: EventPump,
 }
 
 impl Display {
     pub fn new(scale: u32) -> Result<Self, String> {
+        let scaled_width = SCREEN_WIDTH as u32 * scale;
+        let scaled_height = SCREEN_HEIGHT as u32 * scale;
+
         let sdl_context = sdl2::init().map_err(|e| e.to_string())?;
         let video_subsystem = sdl_context.video().map_err(|e| e.to_string())?;
 
         let window = video_subsystem
-            .window(
-                "GummyBear",
-                SCREEN_WIDTH as u32 * scale,
-                SCREEN_HEIGHT as u32 * scale,
-            )
+            .window("GummyBear", scaled_width, scaled_height)
             .position_centered()
             .build()
             .map_err(|e| e.to_string())?;
@@ -54,7 +54,8 @@ impl Display {
         canvas.set_draw_color(Color::RGB(0, 0, 0));
 
         Ok(Display {
-            scale,
+            scaled_width,
+            scaled_height,
             canvas,
             event_pump,
         })
@@ -128,12 +129,7 @@ impl Display {
 
         self.canvas.clear();
 
-        let rect = Rect::new(
-            0,
-            0,
-            SCREEN_WIDTH as u32 * self.scale,
-            SCREEN_HEIGHT as u32 * self.scale,
-        );
+        let rect = Rect::new(0, 0, self.scaled_width, self.scaled_height);
 
         self.canvas.copy(texture, None, Some(rect))?;
         self.canvas.present();
