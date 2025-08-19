@@ -7,6 +7,7 @@ use sdl2::{
     video::Window,
     EventPump,
 };
+use std::time::{Duration, Instant};
 
 use gummybear_core::{Core, SCREEN_HEIGHT, SCREEN_WIDTH};
 
@@ -21,6 +22,7 @@ const GRAYSCALE_RGB: [(u8, u8, u8); 4] = [
     (0, 0, 0),       // Black
 ];
 const BYTES_PER_PIXEL: usize = 3;
+const TARGET_FRAME_DURATION: Duration = Duration::from_nanos(16_750_419);
 
 pub struct Display {
     scaled_width: u32,
@@ -72,6 +74,8 @@ impl Display {
             .map_err(|e| e.to_string())?;
 
         'running: loop {
+            let start_time = Instant::now();
+
             if let Some(action) = self.handle_events() {
                 match action {
                     AppAction::Quit => break 'running,
@@ -81,8 +85,10 @@ impl Display {
             let framebuffer = core.run_frame();
             self.render_frame(&mut texture, &framebuffer)?;
 
-            // Enforce ~59.7 FPS (16.74 ms per frame)
-            std::thread::sleep(std::time::Duration::from_micros(16_741));
+            let elapsed_time = start_time.elapsed();
+            if elapsed_time < TARGET_FRAME_DURATION {
+                std::thread::sleep(TARGET_FRAME_DURATION - elapsed_time);
+            }
         }
 
         Ok(())
