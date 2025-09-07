@@ -55,7 +55,7 @@ impl Mmu {
             }
             BANK0_START..=BANK0_END => self.cartridge.borrow().bank0[address - BANK0_START],
             BANKN_START..=BANKN_END => self.cartridge.borrow().bankn[address - BANKN_START],
-            VRAM_START..=VRAM_END => self.ppu.borrow().vram[address - VRAM_START],
+            VRAM_START..=VRAM_END => self.ppu.borrow().vram.read_byte(address - VRAM_START),
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
             OAM_START..=OAM_END => self.ppu.borrow().oam[address - OAM_START],
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
@@ -64,7 +64,7 @@ impl Mmu {
             SCX_ADDRESS => self.ppu.borrow().renderer.scx,
             LY_ADDRESS => self.ppu.borrow().ly,
             LYC_ADDRESS => self.ppu.borrow().lyc,
-            BGP_ADDRESS => self.ppu.borrow().renderer.bgp,
+            BGP_ADDRESS => self.ppu.borrow().renderer.bgp.into(),
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
             HRAM_START..=HRAM_END => self.hram[address - HRAM_START],
@@ -89,7 +89,13 @@ impl Mmu {
             BANKN_START..=BANKN_END => {
                 self.cartridge.borrow_mut().bankn[address - BANKN_START] = value
             }
-            VRAM_START..=VRAM_END => self.ppu.borrow_mut().vram[address - VRAM_START] = value,
+            VRAM_START..=VRAM_END => {
+                let rel_address = address - VRAM_START;
+
+                let mut ppu = self.ppu.borrow_mut();
+                ppu.vram.write_byte(rel_address, value);
+                ppu.renderer.tile_cache.invalidate_tile(rel_address);
+            }
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START] = value,
             OAM_START..=OAM_END => self.ppu.borrow_mut().oam[address - OAM_START] = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
@@ -103,7 +109,7 @@ impl Mmu {
                 );
             }
             LYC_ADDRESS => self.ppu.borrow_mut().lyc = value,
-            BGP_ADDRESS => self.ppu.borrow_mut().renderer.bgp = value,
+            BGP_ADDRESS => self.ppu.borrow_mut().renderer.bgp = value.into(),
             INTERRUPT_ENABLE => self.interrupts.borrow_mut().enable = value,
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             HRAM_START..=HRAM_END => self.hram[address - HRAM_START] = value,
