@@ -55,7 +55,7 @@ impl Mmu {
             }
             BANK0_START..=BANK0_END => self.cartridge.borrow().bank0[address - BANK0_START],
             BANKN_START..=BANKN_END => self.cartridge.borrow().bankn[address - BANKN_START],
-            VRAM_START..=VRAM_END => self.ppu.borrow().vram[address - VRAM_START],
+            VRAM_START..=VRAM_END => self.ppu.borrow().vram.read_byte(address - VRAM_START),
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
             OAM_START..=OAM_END => self.ppu.borrow().oam[address - OAM_START],
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
@@ -89,7 +89,13 @@ impl Mmu {
             BANKN_START..=BANKN_END => {
                 self.cartridge.borrow_mut().bankn[address - BANKN_START] = value
             }
-            VRAM_START..=VRAM_END => self.ppu.borrow_mut().vram[address - VRAM_START] = value,
+            VRAM_START..=VRAM_END => {
+                let rel_address = address - VRAM_START;
+
+                let mut ppu = self.ppu.borrow_mut();
+                ppu.vram.write_byte(rel_address, value);
+                ppu.renderer.tile_cache.invalidate_tile(rel_address);
+            }
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START] = value,
             OAM_START..=OAM_END => self.ppu.borrow_mut().oam[address - OAM_START] = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),

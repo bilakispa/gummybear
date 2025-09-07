@@ -1,20 +1,17 @@
 mod lcd_control;
 mod lcd_status;
 pub mod renderer;
+mod vram;
+
+use crate::interrupts::{interrupt_source::InterruptSource, Interrupts};
 
 use lcd_control::LCDControl;
 use lcd_status::{
     ppu_mode::{PPUMode, DRAWING_CYCLES, HBLANK_CYCLES, OAM_CYCLES, VBLANK_CYCLES},
     LCDStatus,
 };
-
 use renderer::{Renderer, SCREEN_HEIGHT};
-
-use crate::interrupts::{interrupt_source::InterruptSource, Interrupts};
-
-pub const VRAM_START: usize = 0x8000;
-pub const VRAM_END: usize = 0x9FFF;
-const VRAM_SIZE: usize = VRAM_END - VRAM_START + 1;
+pub use vram::{Vram, VRAM_END, VRAM_START};
 
 pub const OAM_START: usize = 0xFE00;
 pub const OAM_END: usize = 0xFE9F;
@@ -33,7 +30,7 @@ const TOTAL_SCANLINES: u8 = 154;
 pub struct Ppu {
     clock: u16,
     pub renderer: Renderer,
-    pub vram: [u8; VRAM_SIZE],
+    pub vram: Vram,
     pub oam: [u8; OAM_SIZE],
     pub lcdc: LCDControl,
     pub stat: LCDStatus,
@@ -108,7 +105,7 @@ impl Default for Ppu {
         Self {
             clock: 0,
             renderer: Renderer::default(),
-            vram: [0; VRAM_SIZE],
+            vram: Vram::default(),
             oam: [0; OAM_SIZE],
             lcdc: LCDControl::default(),
             stat: LCDStatus::default(),

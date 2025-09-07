@@ -1,0 +1,69 @@
+pub const BYTES_PER_TILE: usize = 16;
+pub const TILE_COUNT: usize = 384;
+pub const TILE_DATA_SIZE: usize = BYTES_PER_TILE * TILE_COUNT;
+
+const MAP_COUNT: usize = 2;
+const MAP_WIDTH: usize = 32;
+const MAP_SIZE: usize = MAP_WIDTH * MAP_WIDTH;
+const TILE_MAPS_SIZE: usize = MAP_COUNT * MAP_SIZE;
+const TILE_INDEX_SIGNED_OFFSET: i16 = 128;
+
+pub const VRAM_START: usize = 0x8000;
+pub const VRAM_END: usize = 0x9FFF;
+
+pub struct Vram {
+    tile_data: [u8; TILE_DATA_SIZE],
+    tile_maps: [u8; TILE_MAPS_SIZE],
+}
+
+impl Default for Vram {
+    fn default() -> Self {
+        Self {
+            tile_data: [0; TILE_DATA_SIZE],
+            tile_maps: [0; TILE_MAPS_SIZE],
+        }
+    }
+}
+
+impl Vram {
+    pub fn read_byte(&self, rel_address: usize) -> u8 {
+        match rel_address {
+            0..TILE_DATA_SIZE => self.tile_data[rel_address],
+            _ => self.tile_maps[rel_address - TILE_DATA_SIZE],
+        }
+    }
+
+    pub fn write_byte(&mut self, rel_address: usize, value: u8) {
+        match rel_address {
+            0..TILE_DATA_SIZE => self.tile_data[rel_address] = value,
+            _ => self.tile_maps[rel_address - TILE_DATA_SIZE] = value,
+        }
+    }
+
+    pub fn get_tile_data_slice_from_index(&self, tile_index: usize) -> &[u8] {
+        let start = tile_index * BYTES_PER_TILE;
+        let end = start + BYTES_PER_TILE;
+
+        &self.tile_data[start..end]
+    }
+
+    pub fn get_tile_index_from_map(
+        &self,
+        tilemap_index: u8,
+        tile_row: usize,
+        tile_col: usize,
+        use_signed_index: bool,
+    ) -> u16 {
+        let tilemap_offset = if tilemap_index == 0 { 0 } else { MAP_SIZE };
+        let map_address = tilemap_offset + (tile_row * MAP_WIDTH + tile_col);
+
+        let raw_index = self.tile_maps[map_address];
+        let tile_index = if use_signed_index {
+            raw_index as i8 as i16 + TILE_INDEX_SIGNED_OFFSET
+        } else {
+            raw_index as i16
+        };
+
+        tile_index as u16
+    }
+}
