@@ -64,7 +64,7 @@ impl Mmu {
             SCX_ADDRESS => self.ppu.borrow().renderer.scx,
             LY_ADDRESS => self.ppu.borrow().ly,
             LYC_ADDRESS => self.ppu.borrow().lyc,
-            BGP_ADDRESS => self.ppu.borrow().renderer.bgp,
+            BGP_ADDRESS => self.ppu.borrow().renderer.bgp.into(),
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
             HRAM_START..=HRAM_END => self.hram[address - HRAM_START],
@@ -109,7 +109,7 @@ impl Mmu {
                 );
             }
             LYC_ADDRESS => self.ppu.borrow_mut().lyc = value,
-            BGP_ADDRESS => self.ppu.borrow_mut().renderer.bgp = value,
+            BGP_ADDRESS => self.ppu.borrow_mut().renderer.bgp = value.into(),
             INTERRUPT_ENABLE => self.interrupts.borrow_mut().enable = value,
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             HRAM_START..=HRAM_END => self.hram[address - HRAM_START] = value,
