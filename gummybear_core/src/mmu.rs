@@ -10,11 +10,11 @@ use crate::ppu::{
     SCY_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START,
 };
 
-const BOOT_ROM_DISABLE_ADDRESS: usize = 0xFF50;
-
 const WRAM_START: usize = 0xC000;
 const WRAM_END: usize = 0xDFFF;
 const WRAM_SIZE: usize = WRAM_END - WRAM_START + 1;
+
+const BOOT_ROM_DISABLE_ADDRESS: usize = 0xFF50;
 
 const HRAM_START: usize = 0xFF80;
 const HRAM_END: usize = 0xFFFE;
