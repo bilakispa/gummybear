@@ -242,6 +242,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0xE6 => and(cpu, mmu, ArithmeticSource::Immediate),
         0xE7 => rst(cpu, mmu, RstAddress::H20),
         0xE8 => add_sp_e8(cpu, mmu),
+        0xE9 => jp_hl(cpu),
         0xEA => ldi_write(cpu, mmu, LDIOffset::Immediate, Register::A.into()),
         0xEE => xor(cpu, mmu, ArithmeticSource::Immediate),
         0xEF => rst(cpu, mmu, RstAddress::H28),
@@ -1012,6 +1013,14 @@ fn jp(
     }
 
     Ok(cycles)
+}
+
+fn jp_hl(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    cpu.registers.pc = cpu.registers.hl.into();
+
+    info!("JP (HL)");
+
+    Ok(4)
 }
 
 fn call(
