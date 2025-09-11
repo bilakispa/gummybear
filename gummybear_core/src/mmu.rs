@@ -14,6 +14,7 @@ const WRAM_START: usize = 0xC000;
 const WRAM_END: usize = 0xDFFF;
 const WRAM_SIZE: usize = WRAM_END - WRAM_START + 1;
 
+const JOYPAD_ADDRESS: usize = 0xFF00;
 const BOOT_ROM_DISABLE_ADDRESS: usize = 0xFF50;
 
 const HRAM_START: usize = 0xFF80;
@@ -60,6 +61,7 @@ impl Mmu {
             VRAM_START..=VRAM_END => self.ppu.borrow().vram.read_byte(address - VRAM_START),
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
             OAM_START..=OAM_END => self.ppu.borrow().oam[address - OAM_START],
+            JOYPAD_ADDRESS => 0xFF, // (not implemented yet)
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
             STAT_ADDRESS => self.ppu.borrow().stat.into(),
             SCY_ADDRESS => self.ppu.borrow().renderer.scy,
@@ -71,7 +73,10 @@ impl Mmu {
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
             HRAM_START..=HRAM_END => self.hram[address - HRAM_START],
-            _ => 0,
+            _ => {
+                warn!("Cannot read from address: 0x{:04x}", address);
+                0
+            }
         }
     }
 
