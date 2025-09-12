@@ -23,7 +23,6 @@ pub use ppu::renderer::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
 const FRAME_PER_SECOND: usize = 60;
 const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;
-const PPU_CYCLES_PER_CPU_CYCLE: usize = 4;
 
 const HALT_CYCLES: u16 = 4;
 
@@ -79,9 +78,7 @@ impl Core {
             let mut interrupts = self.interrupts.borrow_mut();
             let mut ppu = self.ppu.borrow_mut();
 
-            for _ in 0..PPU_CYCLES_PER_CPU_CYCLE {
-                ppu.step(&mut interrupts);
-            }
+            ppu.step(cpu_cycles, &mut interrupts);
 
             cycles_this_frame += cpu_cycles as usize;
         }

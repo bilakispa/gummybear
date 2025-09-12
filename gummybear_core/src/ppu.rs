@@ -13,6 +13,8 @@ use lcd_status::{
 use renderer::{Renderer, SCREEN_HEIGHT};
 pub use vram::{Vram, VRAM_END, VRAM_START};
 
+const PPU_CYCLES_PER_CPU_CYCLE: u16 = 4;
+
 pub const OAM_START: usize = 0xFE00;
 pub const OAM_END: usize = 0xFE9F;
 pub const OAM_SIZE: usize = OAM_END - OAM_START + 1;
@@ -39,26 +41,44 @@ pub struct Ppu {
 }
 
 impl Ppu {
-    pub fn step(&mut self, interrupts: &mut Interrupts) {
+    pub fn step(&mut self, cpu_cycles: u16, interrupts: &mut Interrupts) {
         if !self.lcdc.lcd_enabled {
             return;
         }
 
-        self.clock += 1;
+        self.clock += cpu_cycles * PPU_CYCLES_PER_CPU_CYCLE;
 
-        match self.stat.ppu_mode {
-            PPUMode::HBlank if self.clock >= HBLANK_CYCLES => self.handle_h_blank(interrupts),
-            PPUMode::VBlank if self.clock >= VBLANK_CYCLES => self.handle_v_blank(interrupts),
-            PPUMode::OAMSearch if self.clock >= OAM_CYCLES => self.handle_oam_search(),
-            PPUMode::Drawing if self.clock >= DRAWING_CYCLES => self.handle_drawing(),
-            _ => {}
+        while self.clock > 0 {
+            let event_occurred = match self.stat.ppu_mode {
+                PPUMode::HBlank => {
+                    self.handle_event(HBLANK_CYCLES, |ppu| ppu.handle_h_blank(interrupts))
+                }
+                PPUMode::VBlank => {
+                    self.handle_event(VBLANK_CYCLES, |ppu| ppu.handle_v_blank(interrupts))
+                }
+                PPUMode::OAMSearch => self.handle_event(OAM_CYCLES, |ppu| ppu.handle_oam_search()),
+                PPUMode::Drawing => self.handle_event(DRAWING_CYCLES, |ppu| ppu.handle_drawing()),
+            };
+
+            if !event_occurred {
+                break;
+            }
         }
     }
 
-    fn handle_h_blank(&mut self, interrupts: &mut Interrupts) {
-        self.clock = 0;
+    fn handle_event(&mut self, required_cycles: u16, handler: impl FnOnce(&mut Self)) -> bool {
+        if self.clock < required_cycles {
+            return false;
+        }
 
+        self.clock -= required_cycles;
+        handler(self);
+        true
+    }
+
+    fn handle_h_blank(&mut self, interrupts: &mut Interrupts) {
         self.ly += 1;
+
         if self.stat.check_coincidence(self.ly, self.lyc) {
             interrupts.request(InterruptSource::LCDStat);
         }
@@ -73,9 +93,8 @@ impl Ppu {
     }
 
     fn handle_v_blank(&mut self, interrupts: &mut Interrupts) {
-        self.clock = 0;
-
         self.ly += 1;
+
         if self.stat.check_coincidence(self.ly, self.lyc) {
             interrupts.request(InterruptSource::LCDStat);
         }
@@ -87,12 +106,10 @@ impl Ppu {
     }
 
     fn handle_oam_search(&mut self) {
-        self.clock = 0;
         self.stat.ppu_mode = PPUMode::Drawing;
     }
 
     fn handle_drawing(&mut self) {
-        self.clock = 0;
         self.stat.ppu_mode = PPUMode::HBlank;
 
         self.renderer
