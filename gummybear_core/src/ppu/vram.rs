@@ -6,7 +6,7 @@ const MAP_COUNT: usize = 2;
 const MAP_WIDTH: usize = 32;
 const MAP_SIZE: usize = MAP_WIDTH * MAP_WIDTH;
 const TILE_MAPS_SIZE: usize = MAP_COUNT * MAP_SIZE;
-const TILE_INDEX_SIGNED_OFFSET: i16 = 128;
+const TILE_INDEX_SIGNED_OFFSET: i16 = 0x100;
 
 pub const VRAM_START: usize = 0x8000;
 pub const VRAM_END: usize = 0x9FFF;
