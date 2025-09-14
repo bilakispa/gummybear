@@ -13,8 +13,6 @@ use lcd_status::{
 use renderer::{Renderer, SCREEN_HEIGHT};
 pub use vram::{Vram, VRAM_END, VRAM_START};
 
-const PPU_CYCLES_PER_CPU_CYCLE: u16 = 4;
-
 pub const OAM_START: usize = 0xFE00;
 pub const OAM_END: usize = 0xFE9F;
 pub const OAM_SIZE: usize = OAM_END - OAM_START + 1;
@@ -46,7 +44,7 @@ impl Ppu {
             return;
         }
 
-        self.clock += cpu_cycles * PPU_CYCLES_PER_CPU_CYCLE;
+        self.clock += cpu_cycles;
 
         while self.clock > 0 {
             let event_occurred = match self.stat.ppu_mode {
