@@ -20,17 +20,29 @@ impl LCDStatus {
         self.coincidence_select = (value & 0x40) != 0;
     }
 
-    pub fn check_coincidence(&mut self, ly: u8, lyc: u8) -> bool {
+    pub fn update_coincidence(&mut self, ly: u8, lyc: u8) {
         self.coincidence_flag = ly == lyc;
-        self.coincidence_flag && self.coincidence_select
+    }
+
+    pub fn should_trigger_interrupt(&self) -> bool {
+        if self.coincidence_flag && self.coincidence_select {
+            return true;
+        }
+
+        match self.ppu_mode {
+            PPUMode::HBlank => self.h_blank_select,
+            PPUMode::VBlank => self.v_blank_select,
+            PPUMode::OAMSearch => self.oam_search_select,
+            PPUMode::Drawing => false,
+        }
     }
 }
 
 impl Default for LCDStatus {
     fn default() -> Self {
         Self {
-            ppu_mode: PPUMode::HBlank,
-            coincidence_flag: false,
+            ppu_mode: PPUMode::OAMSearch,
+            coincidence_flag: true,
             h_blank_select: false,
             v_blank_select: false,
             oam_search_select: false,
@@ -47,5 +59,6 @@ impl From<LCDStatus> for u8 {
             | (status.v_blank_select as u8) << 4
             | (status.oam_search_select as u8) << 5
             | (status.coincidence_select as u8) << 6
+            | 0x80
     }
 }

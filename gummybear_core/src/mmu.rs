@@ -62,6 +62,7 @@ impl Mmu {
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
             OAM_START..=OAM_END => self.ppu.borrow().oam[address - OAM_START],
             JOYPAD_ADDRESS => 0xFF, // (not implemented yet)
+            INTERRUPT_FLAG => self.interrupts.borrow().flag,
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
             STAT_ADDRESS => self.ppu.borrow().stat.into(),
             SCY_ADDRESS => self.ppu.borrow().renderer.scy,
@@ -70,9 +71,8 @@ impl Mmu {
             LYC_ADDRESS => self.ppu.borrow().lyc,
             BGP_ADDRESS => self.ppu.borrow().renderer.bgp.into(),
             BOOT_ROM_DISABLE_ADDRESS => 0xFF,
-            INTERRUPT_ENABLE => self.interrupts.borrow().enable,
-            INTERRUPT_FLAG => self.interrupts.borrow().flag,
             HRAM_START..=HRAM_END => self.hram[address - HRAM_START],
+            INTERRUPT_ENABLE => self.interrupts.borrow().enable,
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
                 0
@@ -100,7 +100,7 @@ impl Mmu {
             }
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START] = value,
             OAM_START..=OAM_END => self.ppu.borrow_mut().oam[address - OAM_START] = value,
-            INTERRUPT_ENABLE => self.interrupts.borrow_mut().enable = value,
+            INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
             STAT_ADDRESS => self.ppu.borrow_mut().stat.write(value),
             SCY_ADDRESS => self.ppu.borrow_mut().renderer.scy = value,
@@ -119,7 +119,7 @@ impl Mmu {
                 }
             }
             HRAM_START..=HRAM_END => self.hram[address - HRAM_START] = value,
-            INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
+            INTERRUPT_ENABLE => self.interrupts.borrow_mut().enable = value,
             _ => warn!(
                 "Cannot write to address: 0x{:04x} value: 0x{:x}",
                 address, value

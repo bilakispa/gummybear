@@ -13,8 +13,6 @@ use lcd_status::{
 use renderer::{Renderer, SCREEN_HEIGHT};
 pub use vram::{Vram, VRAM_END, VRAM_START};
 
-const PPU_CYCLES_PER_CPU_CYCLE: u16 = 4;
-
 pub const OAM_START: usize = 0xFE00;
 pub const OAM_END: usize = 0xFE9F;
 pub const OAM_SIZE: usize = OAM_END - OAM_START + 1;
@@ -46,7 +44,7 @@ impl Ppu {
             return;
         }
 
-        self.clock += cpu_cycles * PPU_CYCLES_PER_CPU_CYCLE;
+        self.clock += cpu_cycles;
 
         while self.clock > 0 {
             let event_occurred = match self.stat.ppu_mode {
@@ -57,7 +55,9 @@ impl Ppu {
                     self.handle_event(VBLANK_CYCLES, |ppu| ppu.handle_v_blank(interrupts))
                 }
                 PPUMode::OAMSearch => self.handle_event(OAM_CYCLES, |ppu| ppu.handle_oam_search()),
-                PPUMode::Drawing => self.handle_event(DRAWING_CYCLES, |ppu| ppu.handle_drawing()),
+                PPUMode::Drawing => {
+                    self.handle_event(DRAWING_CYCLES, |ppu| ppu.handle_drawing(interrupts))
+                }
             };
 
             if !event_occurred {
@@ -78,10 +78,7 @@ impl Ppu {
 
     fn handle_h_blank(&mut self, interrupts: &mut Interrupts) {
         self.ly += 1;
-
-        if self.stat.check_coincidence(self.ly, self.lyc) {
-            interrupts.request(InterruptSource::LCDStat);
-        }
+        self.stat.update_coincidence(self.ly, self.lyc);
 
         if self.ly == SCREEN_HEIGHT as u8 {
             self.stat.ppu_mode = PPUMode::VBlank;
@@ -90,18 +87,23 @@ impl Ppu {
         } else {
             self.stat.ppu_mode = PPUMode::OAMSearch;
         }
+
+        if self.stat.should_trigger_interrupt() {
+            interrupts.request(InterruptSource::LCDStat);
+        }
     }
 
     fn handle_v_blank(&mut self, interrupts: &mut Interrupts) {
         self.ly += 1;
-
-        if self.stat.check_coincidence(self.ly, self.lyc) {
-            interrupts.request(InterruptSource::LCDStat);
-        }
+        self.stat.update_coincidence(self.ly, self.lyc);
 
         if self.ly >= TOTAL_SCANLINES {
             self.ly = 0;
             self.stat.ppu_mode = PPUMode::OAMSearch;
+        }
+
+        if self.stat.should_trigger_interrupt() {
+            interrupts.request(InterruptSource::LCDStat);
         }
     }
 
@@ -109,8 +111,14 @@ impl Ppu {
         self.stat.ppu_mode = PPUMode::Drawing;
     }
 
-    fn handle_drawing(&mut self) {
+    fn handle_drawing(&mut self, interrupts: &mut Interrupts) {
+        self.stat.update_coincidence(self.ly, self.lyc);
+
         self.stat.ppu_mode = PPUMode::HBlank;
+
+        if self.stat.should_trigger_interrupt() {
+            interrupts.request(InterruptSource::LCDStat);
+        }
 
         self.renderer
             .render_scanline(&mut self.lcdc, &self.vram, self.ly);
