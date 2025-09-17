@@ -20,11 +20,11 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn render_scanline(&mut self, lcdc: &mut LCDControl, vram: &Vram, ly: u8) {
+    pub fn render_scanline(&mut self, ly: u8, lcdc: &mut LCDControl, vram: &Vram) {
         self.clear_scanline(ly);
 
         if lcdc.background_display {
-            self.render_background(vram, lcdc, ly);
+            self.render_background(ly, lcdc, vram);
         }
     }
 
@@ -35,7 +35,7 @@ impl Renderer {
         }
     }
 
-    fn render_background(&mut self, vram: &Vram, lcdc: &mut LCDControl, ly: u8) {
+    fn render_background(&mut self, ly: u8, lcdc: &mut LCDControl, vram: &Vram) {
         let ly = ly as usize;
         let tilemap_index = lcdc.background_tilemap as u8;
         let use_signed_index = lcdc.tile_data_select.is_signed_address();

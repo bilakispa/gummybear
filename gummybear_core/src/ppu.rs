@@ -121,7 +121,7 @@ impl Ppu {
         }
 
         self.renderer
-            .render_scanline(&mut self.lcdc, &self.vram, self.ly);
+            .render_scanline(self.ly, &mut self.lcdc, &self.vram);
     }
 }
 
