@@ -21,10 +21,21 @@ pub struct Renderer {
 
 impl Renderer {
     pub fn render_scanline(&mut self, lcdc: &mut LCDControl, vram: &Vram, ly: u8) {
-        if !lcdc.background_display {
-            return;
-        }
+        self.clear_scanline(ly);
 
+        if lcdc.background_display {
+            self.render_background(vram, lcdc, ly);
+        }
+    }
+
+    fn clear_scanline(&mut self, ly: u8) {
+        let ly = ly as usize;
+        for lx in 0..SCREEN_WIDTH {
+            self.framebuffer[ly][lx] = 0;
+        }
+    }
+
+    fn render_background(&mut self, vram: &Vram, lcdc: &mut LCDControl, ly: u8) {
         let ly = ly as usize;
         let tilemap_index = lcdc.background_tilemap as u8;
         let use_signed_index = lcdc.tile_data_select.is_signed_address();
