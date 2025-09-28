@@ -1,6 +1,7 @@
 mod boot_rom;
 mod cartridge;
 mod cpu;
+mod dma;
 mod instructions;
 mod interrupts;
 mod mmu;
@@ -14,6 +15,7 @@ use log::{error, info};
 use boot_rom::BootRom;
 use cartridge::Cartridge;
 use cpu::{Cpu, CPU_CLOCK_SPEED};
+use dma::Dma;
 use instructions::step_instruction;
 use interrupts::Interrupts;
 use mmu::Mmu;
@@ -24,11 +26,13 @@ pub use ppu::renderer::{SCREEN_HEIGHT, SCREEN_WIDTH};
 const FRAME_PER_SECOND: usize = 60;
 const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;
 
+const DMA_STEP_CYCLES: u16 = 4;
 const HALT_CYCLES: u16 = 4;
 
 pub struct Core {
     boot_rom: Rc<RefCell<BootRom>>,
     cartridge: Rc<RefCell<Cartridge>>,
+    dma: Rc<RefCell<Dma>>,
     interrupts: Rc<RefCell<Interrupts>>,
     ppu: Rc<RefCell<Ppu>>,
     cpu: Cpu,
@@ -39,16 +43,18 @@ impl Core {
     pub fn new() -> Self {
         let boot_rom = Rc::new(RefCell::new(BootRom::default()));
         let cartridge = Rc::new(RefCell::new(Cartridge::default()));
+        let dma = Rc::new(RefCell::new(Dma::default()));
         let interrupts = Rc::new(RefCell::new(Interrupts::default()));
         let ppu = Rc::new(RefCell::new(Ppu::default()));
 
         Self {
             boot_rom: boot_rom.clone(),
             cartridge: cartridge.clone(),
+            dma: dma.clone(),
             interrupts: interrupts.clone(),
             ppu: ppu.clone(),
             cpu: Cpu::default(),
-            mmu: Mmu::new(boot_rom, cartridge, interrupts, ppu),
+            mmu: Mmu::new(boot_rom, cartridge, dma, interrupts, ppu),
         }
     }
 
@@ -71,7 +77,8 @@ impl Core {
 
         while cycles_this_frame < CYCLES_PER_FRAME {
             let cpu_cycles = self
-                .handle_halt()
+                .handle_dma()
+                .or_else(|| self.handle_halt())
                 .or_else(|| self.handle_interrupts())
                 .unwrap_or_else(|| step_instruction(&mut self.cpu, &mut self.mmu));
 
@@ -84,6 +91,18 @@ impl Core {
         }
 
         self.ppu.borrow().renderer.framebuffer
+    }
+
+    fn handle_dma(&mut self) -> Option<u16> {
+        let mut dma = self.dma.borrow_mut();
+
+        if !dma.active {
+            return None;
+        }
+
+        dma.step(&mut self.mmu);
+
+        Some(DMA_STEP_CYCLES)
     }
 
     fn handle_halt(&mut self) -> Option<u16> {

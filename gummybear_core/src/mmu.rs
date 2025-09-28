@@ -4,6 +4,7 @@ use log::warn;
 
 use crate::boot_rom::{BootRom, BOOT_ROM_END, BOOT_ROM_START};
 use crate::cartridge::{Cartridge, BANK0_END, BANK0_START, BANKN_END, BANKN_START};
+use crate::dma::{Dma, DMA_ADDRESS};
 use crate::interrupts::{Interrupts, INTERRUPT_ENABLE, INTERRUPT_FLAG};
 use crate::ppu::{
     Ppu, BGP_ADDRESS, LCDC_ADDRESS, LYC_ADDRESS, LY_ADDRESS, OAM_END, OAM_START, SCX_ADDRESS,
@@ -25,6 +26,7 @@ pub struct Mmu {
     boot_rom_enabled: bool,
     boot_rom: Rc<RefCell<BootRom>>,
     cartridge: Rc<RefCell<Cartridge>>,
+    dma: Rc<RefCell<Dma>>,
     interrupts: Rc<RefCell<Interrupts>>,
     ppu: Rc<RefCell<Ppu>>,
     wram: [u8; WRAM_SIZE],
@@ -35,6 +37,7 @@ impl Mmu {
     pub fn new(
         boot_rom: Rc<RefCell<BootRom>>,
         cartridge: Rc<RefCell<Cartridge>>,
+        dma: Rc<RefCell<Dma>>,
         interrupts: Rc<RefCell<Interrupts>>,
         ppu: Rc<RefCell<Ppu>>,
     ) -> Self {
@@ -42,6 +45,7 @@ impl Mmu {
             boot_rom_enabled: true,
             boot_rom,
             cartridge,
+            dma,
             interrupts,
             ppu,
             wram: [0; WRAM_SIZE],
@@ -69,6 +73,7 @@ impl Mmu {
             SCX_ADDRESS => self.ppu.borrow().renderer.scx,
             LY_ADDRESS => self.ppu.borrow().ly,
             LYC_ADDRESS => self.ppu.borrow().lyc,
+            DMA_ADDRESS => self.dma.borrow().transfer_value,
             BGP_ADDRESS => self.ppu.borrow().renderer.bgp.into(),
             BOOT_ROM_DISABLE_ADDRESS => 0xFF,
             HRAM_START..=HRAM_END => self.hram[address - HRAM_START],
@@ -112,6 +117,7 @@ impl Mmu {
                 );
             }
             LYC_ADDRESS => self.ppu.borrow_mut().lyc = value,
+            DMA_ADDRESS => self.dma.borrow_mut().start_transfer(value),
             BGP_ADDRESS => self.ppu.borrow_mut().renderer.bgp = value.into(),
             BOOT_ROM_DISABLE_ADDRESS => {
                 if value != 0 {
