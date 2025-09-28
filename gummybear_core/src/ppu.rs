@@ -24,6 +24,8 @@ pub const SCX_ADDRESS: usize = 0xFF43;
 pub const LY_ADDRESS: usize = 0xFF44;
 pub const LYC_ADDRESS: usize = 0xFF45;
 pub const BGP_ADDRESS: usize = 0xFF47;
+pub const OBP0_ADDRESS: usize = 0xFF48;
+pub const OBP1_ADDRESS: usize = 0xFF49;
 
 const TOTAL_SCANLINES: u8 = 154;
 

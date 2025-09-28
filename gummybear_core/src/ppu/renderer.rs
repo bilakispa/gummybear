@@ -16,6 +16,8 @@ pub struct Renderer {
     pub scy: u8,
     pub scx: u8,
     pub bgp: Palette,
+    pub obp0: Palette,
+    pub obp1: Palette,
     pub tile_cache: TileCache,
 }
 
@@ -73,6 +75,8 @@ impl Default for Renderer {
             scy: 0,
             scx: 0,
             bgp: Palette::new(0b11111100),
+            obp0: Palette::new(0b11111111),
+            obp1: Palette::new(0b11111111),
             tile_cache: TileCache::default(),
         }
     }

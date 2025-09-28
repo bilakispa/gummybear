@@ -7,8 +7,8 @@ use crate::cartridge::{Cartridge, BANK0_END, BANK0_START, BANKN_END, BANKN_START
 use crate::dma::{Dma, DMA_ADDRESS};
 use crate::interrupts::{Interrupts, INTERRUPT_ENABLE, INTERRUPT_FLAG};
 use crate::ppu::{
-    Ppu, BGP_ADDRESS, LCDC_ADDRESS, LYC_ADDRESS, LY_ADDRESS, OAM_END, OAM_START, SCX_ADDRESS,
-    SCY_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START,
+    Ppu, BGP_ADDRESS, LCDC_ADDRESS, LYC_ADDRESS, LY_ADDRESS, OAM_END, OAM_START, OBP0_ADDRESS,
+    OBP1_ADDRESS, SCX_ADDRESS, SCY_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START,
 };
 
 const WRAM_START: usize = 0xC000;
@@ -75,6 +75,8 @@ impl Mmu {
             LYC_ADDRESS => self.ppu.borrow().lyc,
             DMA_ADDRESS => self.dma.borrow().transfer_value,
             BGP_ADDRESS => self.ppu.borrow().renderer.bgp.into(),
+            OBP0_ADDRESS => self.ppu.borrow().renderer.obp0.into(),
+            OBP1_ADDRESS => self.ppu.borrow().renderer.obp1.into(),
             BOOT_ROM_DISABLE_ADDRESS => 0xFF,
             HRAM_START..=HRAM_END => self.hram[address - HRAM_START],
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
@@ -119,6 +121,8 @@ impl Mmu {
             LYC_ADDRESS => self.ppu.borrow_mut().lyc = value,
             DMA_ADDRESS => self.dma.borrow_mut().start_transfer(value),
             BGP_ADDRESS => self.ppu.borrow_mut().renderer.bgp = value.into(),
+            OBP0_ADDRESS => self.ppu.borrow_mut().renderer.obp0 = value.into(),
+            OBP1_ADDRESS => self.ppu.borrow_mut().renderer.obp1 = value.into(),
             BOOT_ROM_DISABLE_ADDRESS => {
                 if value != 0 {
                     self.boot_rom_enabled = false;
