@@ -1,9 +1,9 @@
-mod bg_palette;
+mod palette;
 mod tile_cache;
 
 use crate::ppu::{lcd_control::LCDControl, Vram};
 
-use bg_palette::BGPalette;
+use palette::Palette;
 use tile_cache::{cached_tile::TILE_SIZE, TileCache};
 
 pub const SCREEN_WIDTH: usize = 160;
@@ -15,7 +15,7 @@ pub struct Renderer {
     pub framebuffer: Framebuffer,
     pub scy: u8,
     pub scx: u8,
-    pub bgp: BGPalette,
+    pub bgp: Palette,
     pub tile_cache: TileCache,
 }
 
@@ -50,7 +50,7 @@ impl Renderer {
             let cached_tile = self.tile_cache.get_or_cache_tile(vram, tile_index as usize);
             let pixel = cached_tile[tile_y][tile_x];
 
-            let color_index = self.bgp.apply_palette(pixel);
+            let color_index = self.bgp.apply_color(pixel);
 
             self.framebuffer[ly][lx] = color_index;
         }
@@ -72,7 +72,7 @@ impl Default for Renderer {
             framebuffer: [[0; SCREEN_WIDTH]; SCREEN_HEIGHT],
             scy: 0,
             scx: 0,
-            bgp: BGPalette::default(),
+            bgp: Palette::new(0b11111100),
             tile_cache: TileCache::default(),
         }
     }
