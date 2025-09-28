@@ -4,10 +4,11 @@ use log::warn;
 
 use crate::boot_rom::{BootRom, BOOT_ROM_END, BOOT_ROM_START};
 use crate::cartridge::{Cartridge, BANK0_END, BANK0_START, BANKN_END, BANKN_START};
+use crate::dma::{Dma, DMA_ADDRESS};
 use crate::interrupts::{Interrupts, INTERRUPT_ENABLE, INTERRUPT_FLAG};
 use crate::ppu::{
-    Ppu, BGP_ADDRESS, LCDC_ADDRESS, LYC_ADDRESS, LY_ADDRESS, OAM_END, OAM_START, SCX_ADDRESS,
-    SCY_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START,
+    Ppu, BGP_ADDRESS, LCDC_ADDRESS, LYC_ADDRESS, LY_ADDRESS, OAM_END, OAM_START, OBP0_ADDRESS,
+    OBP1_ADDRESS, SCX_ADDRESS, SCY_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START,
 };
 
 const WRAM_START: usize = 0xC000;
@@ -25,6 +26,7 @@ pub struct Mmu {
     boot_rom_enabled: bool,
     boot_rom: Rc<RefCell<BootRom>>,
     cartridge: Rc<RefCell<Cartridge>>,
+    dma: Rc<RefCell<Dma>>,
     interrupts: Rc<RefCell<Interrupts>>,
     ppu: Rc<RefCell<Ppu>>,
     wram: [u8; WRAM_SIZE],
@@ -35,6 +37,7 @@ impl Mmu {
     pub fn new(
         boot_rom: Rc<RefCell<BootRom>>,
         cartridge: Rc<RefCell<Cartridge>>,
+        dma: Rc<RefCell<Dma>>,
         interrupts: Rc<RefCell<Interrupts>>,
         ppu: Rc<RefCell<Ppu>>,
     ) -> Self {
@@ -42,6 +45,7 @@ impl Mmu {
             boot_rom_enabled: true,
             boot_rom,
             cartridge,
+            dma,
             interrupts,
             ppu,
             wram: [0; WRAM_SIZE],
@@ -60,7 +64,7 @@ impl Mmu {
             BANKN_START..=BANKN_END => self.cartridge.borrow().bankn[address - BANKN_START],
             VRAM_START..=VRAM_END => self.ppu.borrow().vram.read_byte(address - VRAM_START),
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
-            OAM_START..=OAM_END => self.ppu.borrow().oam[address - OAM_START],
+            OAM_START..=OAM_END => self.ppu.borrow().oam.read_byte(address - OAM_START),
             JOYPAD_ADDRESS => 0xFF, // (not implemented yet)
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
@@ -69,7 +73,10 @@ impl Mmu {
             SCX_ADDRESS => self.ppu.borrow().renderer.scx,
             LY_ADDRESS => self.ppu.borrow().ly,
             LYC_ADDRESS => self.ppu.borrow().lyc,
+            DMA_ADDRESS => self.dma.borrow().transfer_value,
             BGP_ADDRESS => self.ppu.borrow().renderer.bgp.into(),
+            OBP0_ADDRESS => self.ppu.borrow().renderer.obp0.into(),
+            OBP1_ADDRESS => self.ppu.borrow().renderer.obp1.into(),
             BOOT_ROM_DISABLE_ADDRESS => 0xFF,
             HRAM_START..=HRAM_END => self.hram[address - HRAM_START],
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
@@ -99,7 +106,11 @@ impl Mmu {
                 ppu.renderer.tile_cache.invalidate_tile(rel_address);
             }
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START] = value,
-            OAM_START..=OAM_END => self.ppu.borrow_mut().oam[address - OAM_START] = value,
+            OAM_START..=OAM_END => {
+                let rel_address = address - OAM_START;
+
+                self.ppu.borrow_mut().oam.write_byte(rel_address, value);
+            }
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
             STAT_ADDRESS => self.ppu.borrow_mut().stat.write(value),
@@ -112,7 +123,10 @@ impl Mmu {
                 );
             }
             LYC_ADDRESS => self.ppu.borrow_mut().lyc = value,
+            DMA_ADDRESS => self.dma.borrow_mut().start_transfer(value),
             BGP_ADDRESS => self.ppu.borrow_mut().renderer.bgp = value.into(),
+            OBP0_ADDRESS => self.ppu.borrow_mut().renderer.obp0 = value.into(),
+            OBP1_ADDRESS => self.ppu.borrow_mut().renderer.obp1 = value.into(),
             BOOT_ROM_DISABLE_ADDRESS => {
                 if value != 0 {
                     self.boot_rom_enabled = false;
