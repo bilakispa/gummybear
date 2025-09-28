@@ -1,5 +1,6 @@
 mod lcd_control;
 mod lcd_status;
+mod oam;
 pub mod renderer;
 mod vram;
 
@@ -10,12 +11,9 @@ use lcd_status::{
     ppu_mode::{PPUMode, DRAWING_CYCLES, HBLANK_CYCLES, OAM_CYCLES, VBLANK_CYCLES},
     LCDStatus,
 };
+pub use oam::{Oam, OAM_END, OAM_START};
 use renderer::{Renderer, SCREEN_HEIGHT};
 pub use vram::{Vram, VRAM_END, VRAM_START};
-
-pub const OAM_START: usize = 0xFE00;
-pub const OAM_END: usize = 0xFE9F;
-pub const OAM_SIZE: usize = OAM_END - OAM_START + 1;
 
 pub const LCDC_ADDRESS: usize = 0xFF40;
 pub const STAT_ADDRESS: usize = 0xFF41;
@@ -29,11 +27,12 @@ pub const OBP1_ADDRESS: usize = 0xFF49;
 
 const TOTAL_SCANLINES: u8 = 154;
 
+#[derive(Default)]
 pub struct Ppu {
     clock: u16,
     pub renderer: Renderer,
     pub vram: Vram,
-    pub oam: [u8; OAM_SIZE],
+    pub oam: Oam,
     pub lcdc: LCDControl,
     pub stat: LCDStatus,
     pub ly: u8,
@@ -123,21 +122,6 @@ impl Ppu {
         }
 
         self.renderer
-            .render_scanline(self.ly, &mut self.lcdc, &self.vram);
-    }
-}
-
-impl Default for Ppu {
-    fn default() -> Self {
-        Self {
-            clock: 0,
-            renderer: Renderer::default(),
-            vram: Vram::default(),
-            oam: [0; OAM_SIZE],
-            lcdc: LCDControl::default(),
-            stat: LCDStatus::default(),
-            ly: 0,
-            lyc: 0,
-        }
+            .render_scanline(self.ly, &mut self.lcdc, &self.vram, &self.oam);
     }
 }

@@ -13,3 +13,12 @@ impl From<bool> for OBJSize {
         }
     }
 }
+
+impl OBJSize {
+    pub fn height(&self) -> u8 {
+        match self {
+            OBJSize::_8x8 => 8,
+            OBJSize::_8x16 => 16,
+        }
+    }
+}

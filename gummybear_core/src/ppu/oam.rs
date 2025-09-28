@@ -1,0 +1,55 @@
+mod oam_entry;
+
+use crate::ppu::lcd_control::OBJSize;
+use oam_entry::{OamEntry, OAM_ENTRY_SIZE};
+
+pub use oam_entry::{OBJECT_X_MIN_OFFSET, OBJECT_Y_MIN_OFFSET};
+
+pub const OAM_START: usize = 0xFE00;
+pub const OAM_END: usize = 0xFE9F;
+pub const OAM_SIZE: usize = OAM_END - OAM_START + 1;
+
+pub const OAM_ENTRIES: usize = OAM_SIZE / OAM_ENTRY_SIZE;
+
+const MAX_ENTRIES_PER_SCANLINE: usize = 10;
+
+pub struct Oam {
+    entries: [OamEntry; OAM_ENTRIES],
+}
+
+impl Default for Oam {
+    fn default() -> Self {
+        Self {
+            entries: [OamEntry::default(); OAM_ENTRIES],
+        }
+    }
+}
+
+impl Oam {
+    pub fn read_byte(&self, rel_address: usize) -> u8 {
+        let entry_index = rel_address / OAM_ENTRY_SIZE;
+        let entry_byte = rel_address % OAM_ENTRY_SIZE;
+
+        self.entries[entry_index].read_byte(entry_byte)
+    }
+
+    pub fn write_byte(&mut self, rel_address: usize, value: u8) {
+        let entry_index = rel_address / OAM_ENTRY_SIZE;
+        let entry_byte = rel_address % OAM_ENTRY_SIZE;
+
+        self.entries[entry_index].write_byte(entry_byte, value);
+    }
+
+    pub fn visible_entries(&self, obj_size: OBJSize, ly: u8) -> Vec<OamEntry> {
+        let mut visible_entries: Vec<OamEntry> = self
+            .entries
+            .into_iter()
+            .filter(|entry| entry.is_visible(obj_size, ly))
+            .take(MAX_ENTRIES_PER_SCANLINE)
+            .collect();
+
+        visible_entries.sort_by_key(|entry| entry.x);
+
+        visible_entries
+    }
+}

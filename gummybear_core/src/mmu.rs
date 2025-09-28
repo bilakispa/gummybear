@@ -64,7 +64,7 @@ impl Mmu {
             BANKN_START..=BANKN_END => self.cartridge.borrow().bankn[address - BANKN_START],
             VRAM_START..=VRAM_END => self.ppu.borrow().vram.read_byte(address - VRAM_START),
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
-            OAM_START..=OAM_END => self.ppu.borrow().oam[address - OAM_START],
+            OAM_START..=OAM_END => self.ppu.borrow().oam.read_byte(address - OAM_START),
             JOYPAD_ADDRESS => 0xFF, // (not implemented yet)
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
@@ -106,7 +106,11 @@ impl Mmu {
                 ppu.renderer.tile_cache.invalidate_tile(rel_address);
             }
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START] = value,
-            OAM_START..=OAM_END => self.ppu.borrow_mut().oam[address - OAM_START] = value,
+            OAM_START..=OAM_END => {
+                let rel_address = address - OAM_START;
+
+                self.ppu.borrow_mut().oam.write_byte(rel_address, value);
+            }
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
             STAT_ADDRESS => self.ppu.borrow_mut().stat.write(value),
