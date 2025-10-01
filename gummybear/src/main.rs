@@ -1,6 +1,7 @@
 mod cli;
 mod display;
 mod file;
+mod input;
 
 use cli::Args;
 use log::error;

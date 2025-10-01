@@ -6,6 +6,7 @@ use crate::boot_rom::{BootRom, BOOT_ROM_END, BOOT_ROM_START};
 use crate::cartridge::{Cartridge, BANK0_END, BANK0_START, BANKN_END, BANKN_START};
 use crate::dma::{Dma, DMA_ADDRESS};
 use crate::interrupts::{Interrupts, INTERRUPT_ENABLE, INTERRUPT_FLAG};
+use crate::joypad::Joypad;
 use crate::ppu::{
     Ppu, BGP_ADDRESS, LCDC_ADDRESS, LYC_ADDRESS, LY_ADDRESS, OAM_END, OAM_START, OBP0_ADDRESS,
     OBP1_ADDRESS, SCX_ADDRESS, SCY_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START,
@@ -28,6 +29,7 @@ pub struct Mmu {
     cartridge: Rc<RefCell<Cartridge>>,
     dma: Rc<RefCell<Dma>>,
     interrupts: Rc<RefCell<Interrupts>>,
+    joypad: Rc<RefCell<Joypad>>,
     ppu: Rc<RefCell<Ppu>>,
     wram: [u8; WRAM_SIZE],
     hram: [u8; HRAM_SIZE],
@@ -39,6 +41,7 @@ impl Mmu {
         cartridge: Rc<RefCell<Cartridge>>,
         dma: Rc<RefCell<Dma>>,
         interrupts: Rc<RefCell<Interrupts>>,
+        joypad: Rc<RefCell<Joypad>>,
         ppu: Rc<RefCell<Ppu>>,
     ) -> Self {
         Self {
@@ -47,6 +50,7 @@ impl Mmu {
             cartridge,
             dma,
             interrupts,
+            joypad,
             ppu,
             wram: [0; WRAM_SIZE],
             hram: [0; HRAM_SIZE],
@@ -65,7 +69,7 @@ impl Mmu {
             VRAM_START..=VRAM_END => self.ppu.borrow().vram.read_byte(address - VRAM_START),
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
             OAM_START..=OAM_END => self.ppu.borrow().oam.read_byte(address - OAM_START),
-            JOYPAD_ADDRESS => 0xFF, // (not implemented yet)
+            JOYPAD_ADDRESS => self.joypad.borrow().read_byte(),
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
             STAT_ADDRESS => self.ppu.borrow().stat.into(),
@@ -111,6 +115,7 @@ impl Mmu {
 
                 self.ppu.borrow_mut().oam.write_byte(rel_address, value);
             }
+            JOYPAD_ADDRESS => self.joypad.borrow_mut().write_byte(value),
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
             STAT_ADDRESS => self.ppu.borrow_mut().stat.write_byte(value),

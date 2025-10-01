@@ -4,6 +4,7 @@ mod cpu;
 mod dma;
 mod instructions;
 mod interrupts;
+mod joypad;
 mod mmu;
 mod ppu;
 mod utils;
@@ -18,9 +19,11 @@ use cpu::{Cpu, CPU_CLOCK_SPEED};
 use dma::Dma;
 use instructions::step_instruction;
 use interrupts::Interrupts;
+use joypad::Joypad;
 use mmu::Mmu;
 use ppu::{renderer::Framebuffer, Ppu};
 
+pub use joypad::{ActionButton, DirectionalButton, JoypadButton};
 pub use ppu::renderer::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
 const FRAME_PER_SECOND: usize = 60;
@@ -34,6 +37,7 @@ pub struct Core {
     cartridge: Rc<RefCell<Cartridge>>,
     dma: Rc<RefCell<Dma>>,
     interrupts: Rc<RefCell<Interrupts>>,
+    joypad: Rc<RefCell<Joypad>>,
     ppu: Rc<RefCell<Ppu>>,
     cpu: Cpu,
     mmu: Mmu,
@@ -45,6 +49,7 @@ impl Core {
         let cartridge = Rc::new(RefCell::new(Cartridge::default()));
         let dma = Rc::new(RefCell::new(Dma::default()));
         let interrupts = Rc::new(RefCell::new(Interrupts::default()));
+        let joypad = Rc::new(RefCell::new(Joypad::default()));
         let ppu = Rc::new(RefCell::new(Ppu::default()));
 
         Self {
@@ -52,9 +57,10 @@ impl Core {
             cartridge: cartridge.clone(),
             dma: dma.clone(),
             interrupts: interrupts.clone(),
+            joypad: joypad.clone(),
             ppu: ppu.clone(),
             cpu: Cpu::default(),
-            mmu: Mmu::new(boot_rom, cartridge, dma, interrupts, ppu),
+            mmu: Mmu::new(boot_rom, cartridge, dma, interrupts, joypad, ppu),
         }
     }
 
@@ -70,6 +76,14 @@ impl Core {
             Ok(_) => info!("Cartridge loaded"),
             Err(e) => error!("Failed to load cartridge: {}", e),
         }
+    }
+
+    pub fn press_joypad_button(&mut self, button: JoypadButton) {
+        self.joypad.borrow_mut().press_button(button);
+    }
+
+    pub fn release_joypad_button(&mut self, button: JoypadButton) {
+        self.joypad.borrow_mut().release_button(button);
     }
 
     pub fn run_frame(&mut self) -> Framebuffer {
