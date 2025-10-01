@@ -13,7 +13,7 @@ pub struct LCDStatus {
 }
 
 impl LCDStatus {
-    pub fn write(&mut self, value: u8) {
+    pub fn write_byte(&mut self, value: u8) {
         self.h_blank_select = (value & 0x08) != 0;
         self.v_blank_select = (value & 0x10) != 0;
         self.oam_search_select = (value & 0x20) != 0;

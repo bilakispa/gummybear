@@ -113,7 +113,7 @@ impl Mmu {
             }
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
-            STAT_ADDRESS => self.ppu.borrow_mut().stat.write(value),
+            STAT_ADDRESS => self.ppu.borrow_mut().stat.write_byte(value),
             SCY_ADDRESS => self.ppu.borrow_mut().renderer.scy = value,
             SCX_ADDRESS => self.ppu.borrow_mut().renderer.scx = value,
             LY_ADDRESS => {
