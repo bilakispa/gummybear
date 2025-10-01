@@ -9,6 +9,8 @@ use sdl2::{
 };
 use std::time::{Duration, Instant};
 
+use crate::input::keycode_to_joypad_button;
+
 use gummybear_core::{Core, SCREEN_HEIGHT, SCREEN_WIDTH};
 
 enum AppAction {
@@ -76,7 +78,7 @@ impl Display {
         'running: loop {
             let start_time = Instant::now();
 
-            if let Some(action) = self.handle_events() {
+            if let Some(action) = self.handle_events(core) {
                 match action {
                     AppAction::Quit => break 'running,
                 }
@@ -94,7 +96,7 @@ impl Display {
         Ok(())
     }
 
-    fn handle_events(&mut self) -> Option<AppAction> {
+    fn handle_events(&mut self, core: &mut Core) -> Option<AppAction> {
         for event in self.event_pump.poll_iter() {
             match event {
                 Event::Quit { .. } => return Some(AppAction::Quit),
@@ -104,6 +106,18 @@ impl Display {
                 } => {
                     if keycode == Keycode::Escape {
                         return Some(AppAction::Quit);
+                    }
+
+                    if let Some(button) = keycode_to_joypad_button(keycode) {
+                        core.press_joypad_button(button);
+                    }
+                }
+                Event::KeyUp {
+                    keycode: Some(keycode),
+                    ..
+                } => {
+                    if let Some(button) = keycode_to_joypad_button(keycode) {
+                        core.release_joypad_button(button);
                     }
                 }
                 _ => {}
