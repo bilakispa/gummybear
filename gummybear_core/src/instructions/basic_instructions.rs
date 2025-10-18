@@ -32,6 +32,7 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
         0x0D => dec_byte(cpu, mmu, Register::C.into()),
         0x0E => ld_byte(cpu, mmu, Register::C, LDByteSource::Immediate),
         0x0F => rrca(cpu),
+        0x10 => stop(cpu),
         0x11 => ld_word(cpu, mmu, WordRegNoAF::DE.into(), LDWordSource::Immediate),
         0x12 => ldi_write(cpu, mmu, Indirect::DE.into(), Register::A.into()),
         0x13 => inc_word(cpu, WordRegNoAF::DE),
@@ -273,6 +274,14 @@ fn halt(cpu: &mut Cpu) -> Result<u16, InstructionError> {
     info!("HALT");
 
     cpu.halted = true;
+
+    Ok(4)
+}
+
+fn stop(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    info!("STOP");
+
+    cpu.stopped = true;
 
     Ok(4)
 }

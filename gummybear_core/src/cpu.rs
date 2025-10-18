@@ -12,4 +12,5 @@ pub struct Cpu {
     pub ime: InterruptMasterEnable,
     pub halted: bool,
     pub halt_bug: bool,
+    pub stopped: bool,
 }

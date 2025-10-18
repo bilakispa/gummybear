@@ -30,6 +30,7 @@ const FRAME_PER_SECOND: usize = 60;
 const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;
 
 const DMA_STEP_CYCLES: u16 = 4;
+const STOP_CYCLES: u16 = 4;
 const HALT_CYCLES: u16 = 4;
 
 pub struct Core {
@@ -79,7 +80,10 @@ impl Core {
     }
 
     pub fn press_joypad_button(&mut self, button: JoypadButton) {
-        self.joypad.borrow_mut().press_button(button);
+        let mut interrupts = self.interrupts.borrow_mut();
+        self.joypad
+            .borrow_mut()
+            .press_button(button, &mut interrupts);
     }
 
     pub fn release_joypad_button(&mut self, button: JoypadButton) {
@@ -92,6 +96,7 @@ impl Core {
         while cycles_this_frame < CYCLES_PER_FRAME {
             let cpu_cycles = self
                 .handle_dma()
+                .or_else(|| self.handle_stop())
                 .or_else(|| self.handle_halt())
                 .or_else(|| self.handle_interrupts())
                 .unwrap_or_else(|| step_instruction(&mut self.cpu, &mut self.mmu));
@@ -117,6 +122,18 @@ impl Core {
         dma.step(&mut self.mmu);
 
         Some(DMA_STEP_CYCLES)
+    }
+
+    fn handle_stop(&mut self) -> Option<u16> {
+        if !self.cpu.stopped {
+            return None;
+        }
+
+        if self.interrupts.borrow().has_pending() {
+            self.cpu.stopped = false;
+        }
+
+        Some(STOP_CYCLES)
     }
 
     fn handle_halt(&mut self) -> Option<u16> {
