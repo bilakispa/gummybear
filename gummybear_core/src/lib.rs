@@ -79,7 +79,10 @@ impl Core {
     }
 
     pub fn press_joypad_button(&mut self, button: JoypadButton) {
-        self.joypad.borrow_mut().press_button(button);
+        let mut interrupts = self.interrupts.borrow_mut();
+        self.joypad
+            .borrow_mut()
+            .press_button(button, &mut interrupts);
     }
 
     pub fn release_joypad_button(&mut self, button: JoypadButton) {

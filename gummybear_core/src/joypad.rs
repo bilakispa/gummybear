@@ -1,5 +1,7 @@
 mod joypad_button;
 
+use crate::interrupts::{interrupt_source::InterruptSource, Interrupts};
+
 pub use joypad_button::{ActionButton, DirectionalButton, JoypadButton};
 
 const P1_ALWAYS_SET_BITS: u8 = 0xC0;
@@ -46,10 +48,32 @@ impl Joypad {
         self.p1 = (value & P1_SELECT_BITS_MASK) | P1_ALWAYS_SET_BITS;
     }
 
-    pub fn press_button(&mut self, button: JoypadButton) {
+    pub fn press_button(&mut self, button: JoypadButton, interrupts: &mut Interrupts) {
+        let mut new_button_pressed = false;
+
         match button {
-            JoypadButton::Directional(button) => self.directional_buttons &= !button.mask(),
-            JoypadButton::Action(button) => self.action_buttons &= !button.mask(),
+            JoypadButton::Directional(button) => {
+                let result = self.directional_buttons & !button.mask();
+
+                if result != self.directional_buttons {
+                    new_button_pressed = true;
+                }
+
+                self.directional_buttons = result;
+            }
+            JoypadButton::Action(button) => {
+                let result = self.action_buttons & !button.mask();
+
+                if result != self.action_buttons {
+                    new_button_pressed = true;
+                }
+
+                self.action_buttons = result;
+            }
+        }
+
+        if new_button_pressed {
+            interrupts.request(InterruptSource::Joypad);
         }
     }
 
