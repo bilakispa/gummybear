@@ -7,6 +7,7 @@ mod interrupts;
 mod joypad;
 mod mmu;
 mod ppu;
+mod timer;
 mod utils;
 
 use std::{cell::RefCell, rc::Rc};
@@ -22,6 +23,7 @@ use interrupts::Interrupts;
 use joypad::Joypad;
 use mmu::Mmu;
 use ppu::{renderer::Framebuffer, Ppu};
+use timer::Timer;
 
 pub use joypad::{ActionButton, DirectionalButton, JoypadButton};
 pub use ppu::renderer::{SCREEN_HEIGHT, SCREEN_WIDTH};
@@ -40,6 +42,7 @@ pub struct Core {
     interrupts: Rc<RefCell<Interrupts>>,
     joypad: Rc<RefCell<Joypad>>,
     ppu: Rc<RefCell<Ppu>>,
+    timer: Rc<RefCell<Timer>>,
     cpu: Cpu,
     mmu: Mmu,
 }
@@ -52,6 +55,7 @@ impl Core {
         let interrupts = Rc::new(RefCell::new(Interrupts::default()));
         let joypad = Rc::new(RefCell::new(Joypad::default()));
         let ppu = Rc::new(RefCell::new(Ppu::default()));
+        let timer = Rc::new(RefCell::new(Timer::default()));
 
         Self {
             boot_rom: boot_rom.clone(),
@@ -60,8 +64,9 @@ impl Core {
             interrupts: interrupts.clone(),
             joypad: joypad.clone(),
             ppu: ppu.clone(),
+            timer: timer.clone(),
             cpu: Cpu::default(),
-            mmu: Mmu::new(boot_rom, cartridge, dma, interrupts, joypad, ppu),
+            mmu: Mmu::new(boot_rom, cartridge, dma, interrupts, joypad, ppu, timer),
         }
     }
 
@@ -103,8 +108,13 @@ impl Core {
 
             let mut interrupts = self.interrupts.borrow_mut();
             let mut ppu = self.ppu.borrow_mut();
+            let mut timer = self.timer.borrow_mut();
 
             ppu.step(cpu_cycles, &mut interrupts);
+
+            if !self.cpu.stopped {
+                timer.step(cpu_cycles);
+            }
 
             cycles_this_frame += cpu_cycles as usize;
         }
