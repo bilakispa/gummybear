@@ -15,4 +15,8 @@ impl Divider {
     pub fn write(&mut self) {
         self.clock = 0;
     }
+
+    pub fn is_clock_bit_high(&self, mask: u16) -> bool {
+        (self.clock & mask) != 0
+    }
 }

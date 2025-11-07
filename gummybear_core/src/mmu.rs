@@ -11,7 +11,7 @@ use crate::ppu::{
     Ppu, BGP_ADDRESS, LCDC_ADDRESS, LYC_ADDRESS, LY_ADDRESS, OAM_END, OAM_START, OBP0_ADDRESS,
     OBP1_ADDRESS, SCX_ADDRESS, SCY_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START,
 };
-use crate::timer::{Timer, DIV_ADDRESS};
+use crate::timer::{Timer, DIV_ADDRESS, TAC_ADDRESS, TIMA_ADDRESS, TMA_ADDRESS};
 
 const WRAM_START: usize = 0xC000;
 const WRAM_END: usize = 0xDFFF;
@@ -74,7 +74,10 @@ impl Mmu {
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
             OAM_START..=OAM_END => self.ppu.borrow().oam.read_byte(address - OAM_START),
             JOYPAD_ADDRESS => self.joypad.borrow().read_byte(),
-            DIV_ADDRESS => self.timer.borrow().divider.read(),
+            DIV_ADDRESS => self.timer.borrow().div.read(),
+            TIMA_ADDRESS => self.timer.borrow().counter.tima,
+            TMA_ADDRESS => self.timer.borrow().counter.tma,
+            TAC_ADDRESS => self.timer.borrow().tac.into(),
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
             STAT_ADDRESS => self.ppu.borrow().stat.into(),
@@ -121,7 +124,10 @@ impl Mmu {
                 self.ppu.borrow_mut().oam.write_byte(rel_address, value);
             }
             JOYPAD_ADDRESS => self.joypad.borrow_mut().write_byte(value),
-            DIV_ADDRESS => self.timer.borrow_mut().divider.write(),
+            DIV_ADDRESS => self.timer.borrow_mut().div.write(),
+            TIMA_ADDRESS => self.timer.borrow_mut().counter.tima = value,
+            TMA_ADDRESS => self.timer.borrow_mut().counter.tma = value,
+            TAC_ADDRESS => self.timer.borrow_mut().tac = value.into(),
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
             STAT_ADDRESS => self.ppu.borrow_mut().stat.write_byte(value),

@@ -113,7 +113,7 @@ impl Core {
             ppu.step(cpu_cycles, &mut interrupts);
 
             if !self.cpu.stopped {
-                timer.step(cpu_cycles);
+                timer.step(cpu_cycles, &mut interrupts);
             }
 
             cycles_this_frame += cpu_cycles as usize;
