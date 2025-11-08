@@ -28,7 +28,7 @@ impl Timer {
         self.div.step(cpu_cycles);
         let curr_clock_bit_high = self.div.is_clock_bit_high(div_mask);
 
-        let falling_edge_detected = !prev_clock_bit_high && curr_clock_bit_high;
+        let falling_edge_detected = prev_clock_bit_high && !curr_clock_bit_high;
 
         if self.tac.enabled && falling_edge_detected {
             self.counter.increment(interrupts);
