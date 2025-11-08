@@ -124,10 +124,13 @@ impl Mmu {
                 self.ppu.borrow_mut().oam.write_byte(rel_address, value);
             }
             JOYPAD_ADDRESS => self.joypad.borrow_mut().write_byte(value),
-            DIV_ADDRESS => self.timer.borrow_mut().div.write(),
-            TIMA_ADDRESS => self.timer.borrow_mut().counter.tima = value,
-            TMA_ADDRESS => self.timer.borrow_mut().counter.tma = value,
-            TAC_ADDRESS => self.timer.borrow_mut().tac = value.into(),
+            DIV_ADDRESS..=TAC_ADDRESS => {
+                let mut interrupts = self.interrupts.borrow_mut();
+
+                self.timer
+                    .borrow_mut()
+                    .write_byte(address, value, &mut interrupts);
+            }
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
             STAT_ADDRESS => self.ppu.borrow_mut().stat.write_byte(value),

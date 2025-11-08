@@ -34,4 +34,28 @@ impl Timer {
             self.counter.increment(interrupts);
         }
     }
+
+    pub fn write_byte(&mut self, address: usize, value: u8, interrupts: &mut Interrupts) {
+        let div_mask = self.tac.clock_select.to_div_mask();
+
+        let prev_clock_bit_high = self.div.is_clock_bit_high(div_mask);
+
+        match address {
+            DIV_ADDRESS => self.div.write(),
+            TIMA_ADDRESS => self.counter.tima = value,
+            TMA_ADDRESS => self.counter.tma = value,
+            TAC_ADDRESS => self.tac = value.into(),
+            _ => {}
+        }
+
+        if address == TAC_ADDRESS || address == DIV_ADDRESS {
+            let curr_clock_bit_high = self.div.is_clock_bit_high(div_mask);
+
+            let falling_edge_detected = prev_clock_bit_high && !curr_clock_bit_high;
+
+            if self.tac.enabled && falling_edge_detected {
+                self.counter.increment(interrupts);
+            }
+        }
+    }
 }
