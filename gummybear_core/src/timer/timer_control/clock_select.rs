@@ -11,9 +11,9 @@ impl From<u8> for ClockSelect {
     fn from(value: u8) -> Self {
         match value & 0b11 {
             0b00 => ClockSelect::_4096,
-            0b01 => ClockSelect::_16384,
+            0b01 => ClockSelect::_262144,
             0b10 => ClockSelect::_65536,
-            0b11 => ClockSelect::_262144,
+            0b11 => ClockSelect::_16384,
             _ => unreachable!(),
         }
     }
