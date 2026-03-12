@@ -1,3 +1,4 @@
+mod apu;
 mod boot_rom;
 mod cartridge;
 mod cpu;
@@ -14,6 +15,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use log::{error, info};
 
+use apu::Apu;
 use boot_rom::BootRom;
 use cartridge::Cartridge;
 use cpu::{Cpu, CPU_CLOCK_SPEED};
@@ -36,6 +38,7 @@ const STOP_CYCLES: u16 = 4;
 const HALT_CYCLES: u16 = 4;
 
 pub struct Core {
+    apu: Rc<RefCell<Apu>>,
     boot_rom: Rc<RefCell<BootRom>>,
     cartridge: Rc<RefCell<Cartridge>>,
     dma: Rc<RefCell<Dma>>,
@@ -49,6 +52,7 @@ pub struct Core {
 
 impl Core {
     pub fn new() -> Self {
+        let apu = Rc::new(RefCell::new(Apu::default()));
         let boot_rom = Rc::new(RefCell::new(BootRom::default()));
         let cartridge = Rc::new(RefCell::new(Cartridge::default()));
         let dma = Rc::new(RefCell::new(Dma::default()));
@@ -58,6 +62,7 @@ impl Core {
         let timer = Rc::new(RefCell::new(Timer::default()));
 
         Self {
+            apu: apu.clone(),
             boot_rom: boot_rom.clone(),
             cartridge: cartridge.clone(),
             dma: dma.clone(),
@@ -66,7 +71,9 @@ impl Core {
             ppu: ppu.clone(),
             timer: timer.clone(),
             cpu: Cpu::default(),
-            mmu: Mmu::new(boot_rom, cartridge, dma, interrupts, joypad, ppu, timer),
+            mmu: Mmu::new(
+                apu, boot_rom, cartridge, dma, interrupts, joypad, ppu, timer,
+            ),
         }
     }
 
@@ -108,9 +115,11 @@ impl Core {
 
             let mut interrupts = self.interrupts.borrow_mut();
             let mut ppu = self.ppu.borrow_mut();
+            let mut apu = self.apu.borrow_mut();
             let mut timer = self.timer.borrow_mut();
 
             ppu.step(cpu_cycles, &mut interrupts);
+            apu.step(cpu_cycles);
 
             if !self.cpu.stopped {
                 timer.step(cpu_cycles, &mut interrupts);
