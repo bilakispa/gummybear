@@ -14,9 +14,9 @@ pub struct FrameSequencer {
 }
 
 impl FrameSequencer {
-    pub fn step<T>(&mut self, cpu_cycles: u16, mut on_tick: T)
+    pub fn step<F>(&mut self, cpu_cycles: u16, mut on_tick: F)
     where
-        T: FnMut(SequencerEvents),
+        F: FnMut(SequencerEvents),
     {
         self.clock += cpu_cycles as u32;
 

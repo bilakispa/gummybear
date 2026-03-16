@@ -107,6 +107,7 @@ impl Apu {
         self.master_volume = MasterVolume::default();
         self.sound_panning = SoundPanning::default();
         self.sound_status.clear_channel_flags();
+
         self.frame_sequencer = FrameSequencer::default();
     }
 }
