@@ -1,3 +1,4 @@
+mod frame_sequencer;
 mod master_volume;
 mod sound_panning;
 mod sound_status;
@@ -6,6 +7,7 @@ use std::{cell::Cell, rc::Rc};
 
 use log::warn;
 
+use frame_sequencer::FrameSequencer;
 use master_volume::MasterVolume;
 use sound_panning::SoundPanning;
 use sound_status::SoundStatus;
@@ -21,6 +23,7 @@ pub struct Apu {
     master_volume: MasterVolume,
     sound_panning: SoundPanning,
     sound_status: SoundStatus,
+    frame_sequencer: FrameSequencer,
 }
 
 impl Default for Apu {
@@ -39,6 +42,7 @@ impl Default for Apu {
                 Rc::clone(&channel_3_enabled),
                 Rc::clone(&channel_4_enabled),
             ),
+            frame_sequencer: FrameSequencer::default(),
         }
     }
 }
@@ -84,7 +88,19 @@ impl Apu {
             return;
         }
 
-        // TODO: Step logic here
+        self.frame_sequencer.step(cpu_cycles, |sequencer_events| {
+            if sequencer_events.length_tick {
+                // TODO:
+            }
+
+            if sequencer_events.sweep_tick {
+                // TODO:
+            }
+
+            if sequencer_events.volume_envelope_tick {
+                // TODO:
+            }
+        });
     }
 
     fn power_down(&mut self) {
