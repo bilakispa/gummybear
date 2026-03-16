@@ -45,10 +45,6 @@ impl From<MasterVolume> for u8 {
 }
 
 impl MasterVolume {
-    pub fn clear(&mut self) {
-        *self = Self::default();
-    }
-
     pub fn gains(&self) -> (f32, f32) {
         let left_gain = (self.volume_left as f32 + MIN_GAIN) / MAX_GAIN;
         let right_gain = (self.volume_right as f32 + MIN_GAIN) / MAX_GAIN;
