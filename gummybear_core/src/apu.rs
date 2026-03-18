@@ -1,5 +1,6 @@
 mod frame_sequencer;
 mod master_volume;
+mod sample_buffer;
 mod sound_panning;
 mod sound_status;
 
@@ -9,6 +10,7 @@ use log::warn;
 
 use frame_sequencer::FrameSequencer;
 use master_volume::MasterVolume;
+use sample_buffer::SampleBuffer;
 use sound_panning::SoundPanning;
 use sound_status::SoundStatus;
 
@@ -19,11 +21,18 @@ const NR52_ADDRESS: usize = 0xFF26;
 pub const APU_START_ADDRESS: usize = 0xFF10;
 pub const APU_END_ADDRESS: usize = 0xFF3F;
 
+const CHANNEL_COUNT: usize = 4;
+const OUTPUT_GAIN: f32 = 1.0 / CHANNEL_COUNT as f32;
+
+pub const SAMPLE_BUFFER_SIZE: usize = 1024;
+
 pub struct Apu {
     master_volume: MasterVolume,
     sound_panning: SoundPanning,
     sound_status: SoundStatus,
     frame_sequencer: FrameSequencer,
+
+    pub sample_buffer: SampleBuffer,
 }
 
 impl Default for Apu {
@@ -43,6 +52,7 @@ impl Default for Apu {
                 Rc::clone(&channel_4_enabled),
             ),
             frame_sequencer: FrameSequencer::default(),
+            sample_buffer: SampleBuffer::default(),
         }
     }
 }
@@ -101,6 +111,34 @@ impl Apu {
                 // TODO:
             }
         });
+
+        // TODO: Step channels
+
+        self.sample_buffer.step(cpu_cycles);
+        for _ in 0..self.sample_buffer.flush_queue() {
+            let (left, right) = self.mix_sample();
+            self.sample_buffer.push_sample(left, right);
+        }
+    }
+
+    fn mix_sample(&mut self) -> (f32, f32) {
+        let channel_outputs = [0.0, 0.0, 0.0, 0.0];
+
+        let mut left = 0.0;
+        let mut right = 0.0;
+
+        for (i, &output) in channel_outputs.iter().enumerate() {
+            let (left_panning, right_panning) = self.sound_panning.channel_panning(i);
+            left += output * left_panning;
+            right += output * right_panning;
+        }
+
+        let (left_gain, right_gain) = self.master_volume.gains();
+
+        let left_output = left * left_gain * OUTPUT_GAIN;
+        let right_output = right * right_gain * OUTPUT_GAIN;
+
+        (left_output, right_output)
     }
 
     fn power_down(&mut self) {
@@ -109,5 +147,7 @@ impl Apu {
         self.sound_status.clear_channel_flags();
 
         self.frame_sequencer = FrameSequencer::default();
+
+        self.sample_buffer.clear();
     }
 }

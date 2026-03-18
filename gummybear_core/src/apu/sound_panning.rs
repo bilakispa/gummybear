@@ -18,14 +18,14 @@ const CHANNEL_4_LEFT_MASK: u8 = 1 << CHANNEL_4_LEFT_SHIFT;
 
 #[derive(Clone, Copy, Default)]
 pub struct SoundPanning {
-    pub channel_1_right: bool,
-    pub channel_2_right: bool,
-    pub channel_3_right: bool,
-    pub channel_4_right: bool,
-    pub channel_1_left: bool,
-    pub channel_2_left: bool,
-    pub channel_3_left: bool,
-    pub channel_4_left: bool,
+    channel_1_right: bool,
+    channel_2_right: bool,
+    channel_3_right: bool,
+    channel_4_right: bool,
+    channel_1_left: bool,
+    channel_2_left: bool,
+    channel_3_left: bool,
+    channel_4_left: bool,
 }
 
 impl From<u8> for SoundPanning {
@@ -57,5 +57,29 @@ impl From<SoundPanning> for u8 {
         result |= (value.channel_4_left as u8) << CHANNEL_4_LEFT_SHIFT;
 
         result
+    }
+}
+
+impl SoundPanning {
+    pub fn channel_panning(&self, channel_index: usize) -> (f32, f32) {
+        match channel_index {
+            0 => (
+                self.channel_1_left as u8 as f32,
+                self.channel_1_right as u8 as f32,
+            ),
+            1 => (
+                self.channel_2_left as u8 as f32,
+                self.channel_2_right as u8 as f32,
+            ),
+            2 => (
+                self.channel_3_left as u8 as f32,
+                self.channel_3_right as u8 as f32,
+            ),
+            3 => (
+                self.channel_4_left as u8 as f32,
+                self.channel_4_right as u8 as f32,
+            ),
+            _ => unreachable!(),
+        }
     }
 }
