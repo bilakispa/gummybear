@@ -24,7 +24,8 @@ pub const APU_END_ADDRESS: usize = 0xFF3F;
 const CHANNEL_COUNT: usize = 4;
 const OUTPUT_GAIN: f32 = 1.0 / CHANNEL_COUNT as f32;
 
-pub const SAMPLE_BUFFER_SIZE: usize = 1024;
+pub const SAMPLE_BUFFER_SIZE: u16 = 1024;
+pub const SAMPLE_RATE: i32 = 44100;
 
 pub struct Apu {
     master_volume: MasterVolume,

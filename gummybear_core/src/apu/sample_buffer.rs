@@ -1,7 +1,7 @@
-use crate::{apu::SAMPLE_BUFFER_SIZE, cpu::CPU_CLOCK_SPEED};
+use crate::apu::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
+use crate::cpu::CPU_CLOCK_SPEED;
 
-pub const SAMPLE_RATE: u32 = 44100;
-const SAMPLE_BUFFER_CAPACITY: usize = SAMPLE_BUFFER_SIZE * 2;
+const SAMPLE_BUFFER_CAPACITY: usize = SAMPLE_BUFFER_SIZE as usize * 2;
 const CYCLES_PER_SAMPLE: f32 = CPU_CLOCK_SPEED as f32 / SAMPLE_RATE as f32;
 
 pub struct SampleBuffer {

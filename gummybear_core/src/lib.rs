@@ -27,6 +27,7 @@ use mmu::Mmu;
 use ppu::{renderer::Framebuffer, Ppu};
 use timer::Timer;
 
+pub use apu::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
 pub use joypad::{ActionButton, DirectionalButton, JoypadButton};
 pub use ppu::renderer::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
@@ -102,7 +103,7 @@ impl Core {
         self.joypad.borrow_mut().release_button(button);
     }
 
-    pub fn run_frame(&mut self) -> Framebuffer {
+    pub fn run_frame(&mut self) -> (Framebuffer, Vec<f32>) {
         let mut cycles_this_frame = 0;
 
         while cycles_this_frame < CYCLES_PER_FRAME {
@@ -128,7 +129,10 @@ impl Core {
             cycles_this_frame += cpu_cycles as usize;
         }
 
-        self.ppu.borrow().renderer.framebuffer
+        (
+            self.ppu.borrow().renderer.framebuffer,
+            self.apu.borrow_mut().sample_buffer.take_samples(),
+        )
     }
 
     fn handle_dma(&mut self) -> Option<u16> {

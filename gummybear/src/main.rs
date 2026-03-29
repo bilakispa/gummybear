@@ -1,3 +1,4 @@
+mod audio;
 mod cli;
 mod display;
 mod file;
@@ -7,6 +8,7 @@ use cli::Args;
 use log::error;
 use std::time::{Duration, Instant};
 
+use audio::Audio;
 use display::Display;
 use gummybear_core::Core;
 use input::Input;
@@ -41,13 +43,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut input = Input::new(&sdl_context)?;
     let mut display = Display::new(&sdl_context, args.scale)?;
+    let mut audio = Audio::new(&sdl_context)?;
 
-    run(&mut core, &mut input, &mut display)?;
+    run(&mut core, &mut input, &mut display, &mut audio)?;
 
     Ok(())
 }
 
-fn run(core: &mut Core, input: &mut Input, display: &mut Display) -> Result<(), String> {
+fn run(
+    core: &mut Core,
+    input: &mut Input,
+    display: &mut Display,
+    audio: &mut Audio,
+) -> Result<(), String> {
     'running: loop {
         let start_time = Instant::now();
 
@@ -57,9 +65,14 @@ fn run(core: &mut Core, input: &mut Input, display: &mut Display) -> Result<(), 
             }
         }
 
-        let framebuffer = core.run_frame();
+        let (framebuffer, audio_samples) = core.run_frame();
 
         display.render_frame(&framebuffer)?;
+        audio.play_samples(audio_samples)?;
+
+        while audio.should_wait() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
 
         let elapsed_time = start_time.elapsed();
         if elapsed_time < TARGET_FRAME_DURATION {
