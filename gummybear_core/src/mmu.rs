@@ -2,6 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use log::warn;
 
+use crate::apu::{Apu, APU_END_ADDRESS, APU_START_ADDRESS};
 use crate::boot_rom::{BootRom, BOOT_ROM_END, BOOT_ROM_START};
 use crate::cartridge::{Cartridge, BANK0_END, BANK0_START, BANKN_END, BANKN_START};
 use crate::dma::{Dma, DMA_ADDRESS};
@@ -26,6 +27,7 @@ const HRAM_SIZE: usize = HRAM_END - HRAM_START + 1;
 
 pub struct Mmu {
     boot_rom_enabled: bool,
+    apu: Rc<RefCell<Apu>>,
     boot_rom: Rc<RefCell<BootRom>>,
     cartridge: Rc<RefCell<Cartridge>>,
     dma: Rc<RefCell<Dma>>,
@@ -38,7 +40,9 @@ pub struct Mmu {
 }
 
 impl Mmu {
+    #![allow(clippy::too_many_arguments)]
     pub fn new(
+        apu: Rc<RefCell<Apu>>,
         boot_rom: Rc<RefCell<BootRom>>,
         cartridge: Rc<RefCell<Cartridge>>,
         dma: Rc<RefCell<Dma>>,
@@ -49,6 +53,7 @@ impl Mmu {
     ) -> Self {
         Self {
             boot_rom_enabled: true,
+            apu,
             boot_rom,
             cartridge,
             dma,
@@ -79,6 +84,7 @@ impl Mmu {
             TMA_ADDRESS => self.timer.borrow().counter.tma,
             TAC_ADDRESS => self.timer.borrow().tac.into(),
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
+            APU_START_ADDRESS..=APU_END_ADDRESS => self.apu.borrow().read_byte(address),
             LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
             STAT_ADDRESS => self.ppu.borrow().stat.into(),
             SCY_ADDRESS => self.ppu.borrow().renderer.scy,
@@ -132,6 +138,7 @@ impl Mmu {
                     .write_byte(address, value, &mut interrupts);
             }
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
+            APU_START_ADDRESS..=APU_END_ADDRESS => self.apu.borrow_mut().write_byte(address, value),
             LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
             STAT_ADDRESS => self.ppu.borrow_mut().stat.write_byte(value),
             SCY_ADDRESS => self.ppu.borrow_mut().renderer.scy = value,

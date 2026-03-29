@@ -1,0 +1,154 @@
+mod frame_sequencer;
+mod master_volume;
+mod sample_buffer;
+mod sound_panning;
+mod sound_status;
+
+use std::{cell::Cell, rc::Rc};
+
+use log::warn;
+
+use frame_sequencer::FrameSequencer;
+use master_volume::MasterVolume;
+use sample_buffer::SampleBuffer;
+use sound_panning::SoundPanning;
+use sound_status::SoundStatus;
+
+const NR50_ADDRESS: usize = 0xFF24;
+const NR51_ADDRESS: usize = 0xFF25;
+const NR52_ADDRESS: usize = 0xFF26;
+
+pub const APU_START_ADDRESS: usize = 0xFF10;
+pub const APU_END_ADDRESS: usize = 0xFF3F;
+
+const CHANNEL_COUNT: usize = 4;
+const OUTPUT_GAIN: f32 = 1.0 / CHANNEL_COUNT as f32;
+
+pub const SAMPLE_BUFFER_SIZE: u16 = 1024;
+pub const SAMPLE_RATE: i32 = 44100;
+
+pub struct Apu {
+    master_volume: MasterVolume,
+    sound_panning: SoundPanning,
+    sound_status: SoundStatus,
+    frame_sequencer: FrameSequencer,
+
+    pub sample_buffer: SampleBuffer,
+}
+
+impl Default for Apu {
+    fn default() -> Self {
+        let channel_1_enabled: Rc<Cell<bool>> = Default::default();
+        let channel_2_enabled: Rc<Cell<bool>> = Default::default();
+        let channel_3_enabled: Rc<Cell<bool>> = Default::default();
+        let channel_4_enabled: Rc<Cell<bool>> = Default::default();
+
+        Self {
+            master_volume: MasterVolume::default(),
+            sound_panning: SoundPanning::default(),
+            sound_status: SoundStatus::new(
+                Rc::clone(&channel_1_enabled),
+                Rc::clone(&channel_2_enabled),
+                Rc::clone(&channel_3_enabled),
+                Rc::clone(&channel_4_enabled),
+            ),
+            frame_sequencer: FrameSequencer::default(),
+            sample_buffer: SampleBuffer::default(),
+        }
+    }
+}
+
+impl Apu {
+    pub fn read_byte(&self, address: usize) -> u8 {
+        match address {
+            NR50_ADDRESS => self.master_volume.into(),
+            NR51_ADDRESS => self.sound_panning.into(),
+            NR52_ADDRESS => self.sound_status.read_byte(),
+            _ => {
+                warn!("Cannot read from address: 0x{:04x}", address);
+                0xFF
+            }
+        }
+    }
+
+    pub fn write_byte(&mut self, address: usize, value: u8) {
+        if !self.sound_status.enabled && address != NR52_ADDRESS {
+            return;
+        }
+
+        match address {
+            NR50_ADDRESS => self.master_volume = value.into(),
+            NR51_ADDRESS => self.sound_panning = value.into(),
+            NR52_ADDRESS => {
+                let prev_enabled = self.sound_status.enabled;
+                self.sound_status.write_byte(value);
+
+                if prev_enabled && !self.sound_status.enabled {
+                    self.power_down();
+                }
+            }
+            _ => warn!(
+                "Cannot write to address: 0x{:04x} value: 0x{:x}",
+                address, value
+            ),
+        }
+    }
+
+    pub fn step(&mut self, cpu_cycles: u16) {
+        if !self.sound_status.enabled {
+            return;
+        }
+
+        self.frame_sequencer.step(cpu_cycles, |sequencer_events| {
+            if sequencer_events.length_tick {
+                // TODO:
+            }
+
+            if sequencer_events.sweep_tick {
+                // TODO:
+            }
+
+            if sequencer_events.volume_envelope_tick {
+                // TODO:
+            }
+        });
+
+        // TODO: Step channels
+
+        self.sample_buffer.step(cpu_cycles);
+        for _ in 0..self.sample_buffer.flush_queue() {
+            let (left, right) = self.mix_sample();
+            self.sample_buffer.push_sample(left, right);
+        }
+    }
+
+    fn mix_sample(&mut self) -> (f32, f32) {
+        let channel_outputs = [0.0, 0.0, 0.0, 0.0];
+
+        let mut left = 0.0;
+        let mut right = 0.0;
+
+        for (i, &output) in channel_outputs.iter().enumerate() {
+            let (left_panning, right_panning) = self.sound_panning.channel_panning(i);
+            left += output * left_panning;
+            right += output * right_panning;
+        }
+
+        let (left_gain, right_gain) = self.master_volume.gains();
+
+        let left_output = left * left_gain * OUTPUT_GAIN;
+        let right_output = right * right_gain * OUTPUT_GAIN;
+
+        (left_output, right_output)
+    }
+
+    fn power_down(&mut self) {
+        self.master_volume = MasterVolume::default();
+        self.sound_panning = SoundPanning::default();
+        self.sound_status.clear_channel_flags();
+
+        self.frame_sequencer = FrameSequencer::default();
+
+        self.sample_buffer.clear();
+    }
+}
