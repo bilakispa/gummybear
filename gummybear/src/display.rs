@@ -16,8 +16,6 @@ const GRAYSCALE_RGB: [(u8, u8, u8); 4] = [
 const BYTES_PER_PIXEL: usize = 3;
 
 pub struct Display {
-    scaled_width: u32,
-    scaled_height: u32,
     canvas: Canvas<Window>,
     texture_creator: TextureCreator<WindowContext>,
 }
@@ -46,8 +44,6 @@ impl Display {
         let texture_creator = canvas.texture_creator();
 
         Ok(Display {
-            scaled_width,
-            scaled_height,
             canvas,
             texture_creator,
         })
