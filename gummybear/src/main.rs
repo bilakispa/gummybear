@@ -6,14 +6,12 @@ mod input;
 
 use cli::Args;
 use log::error;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use audio::Audio;
 use display::Display;
 use gummybear_core::Core;
 use input::Input;
-
-const TARGET_FRAME_DURATION: Duration = Duration::from_nanos(16_750_419);
 
 pub enum AppAction {
     Quit,
@@ -57,8 +55,6 @@ fn run(
     audio: &mut Audio,
 ) -> Result<(), String> {
     'running: loop {
-        let start_time = Instant::now();
-
         if let Some(action) = input.poll(core) {
             match action {
                 AppAction::Quit => break 'running,
@@ -72,11 +68,6 @@ fn run(
 
         while audio.should_wait() {
             std::thread::sleep(Duration::from_millis(1));
-        }
-
-        let elapsed_time = start_time.elapsed();
-        if elapsed_time < TARGET_FRAME_DURATION {
-            std::thread::sleep(TARGET_FRAME_DURATION - elapsed_time);
         }
     }
 
