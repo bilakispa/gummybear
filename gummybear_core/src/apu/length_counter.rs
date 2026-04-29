@@ -1,0 +1,58 @@
+use std::ops::{Deref, DerefMut};
+
+pub struct LengthCounter {
+    pub timer_mask: u8,
+    max_length: u16,
+    timer: u16,
+}
+
+impl LengthCounter {
+    pub fn new(max_length: u16) -> Self {
+        Self {
+            timer_mask: (max_length - 1) as u8,
+            max_length,
+            timer: 0,
+        }
+    }
+
+    pub fn write_byte(&mut self, value: u8) {
+        let initial_timer = (value & self.timer_mask) as u16;
+
+        self.timer = self.max_length - initial_timer;
+    }
+
+    pub fn tick(&mut self) {
+        if self.timer > 0 {
+            self.timer -= 1;
+        }
+    }
+
+    pub fn reset(&mut self) {
+        self.timer = self.max_length;
+    }
+
+    pub fn is_expired(&self) -> bool {
+        self.timer == 0
+    }
+}
+
+pub struct SquareLength(LengthCounter);
+impl Default for SquareLength {
+    fn default() -> Self {
+        Self(LengthCounter::new(64))
+    }
+}
+
+impl Deref for SquareLength {
+    type Target = LengthCounter;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for SquareLength {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}

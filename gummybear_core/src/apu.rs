@@ -1,4 +1,5 @@
 mod frame_sequencer;
+mod length_counter;
 mod master_volume;
 mod period_control;
 mod sample_buffer;
