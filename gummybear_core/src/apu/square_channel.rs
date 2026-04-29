@@ -1,5 +1,6 @@
 use std::{cell::Cell, rc::Rc};
 
+use super::period_control::PeriodControl;
 use super::UNUSED_BYTE;
 
 const NRX0_OFFSET: usize = 0;
@@ -11,6 +12,7 @@ const NRX4_OFFSET: usize = 4;
 #[derive(Default)]
 pub struct SquareChannel {
     pub enabled: Rc<Cell<bool>>,
+    period_control: PeriodControl,
 }
 
 impl SquareChannel {
@@ -20,7 +22,7 @@ impl SquareChannel {
             NRX1_OFFSET => UNUSED_BYTE, // TODO:
             NRX2_OFFSET => UNUSED_BYTE, // TODO:
             NRX3_OFFSET => UNUSED_BYTE,
-            NRX4_OFFSET => UNUSED_BYTE, // TODO:
+            NRX4_OFFSET => self.period_control.read_high(),
             _ => unreachable!(),
         }
     }
@@ -30,8 +32,14 @@ impl SquareChannel {
             NRX0_OFFSET => {} // TODO:
             NRX1_OFFSET => {} // TODO:
             NRX2_OFFSET => {} // TODO:
-            NRX3_OFFSET => {} // TODO:
-            NRX4_OFFSET => {} // TODO:
+            NRX3_OFFSET => self.period_control.write_low(value),
+            NRX4_OFFSET => {
+                self.period_control.write_high(value);
+
+                if self.period_control.triggered {
+                    self.trigger();
+                }
+            }
             _ => unreachable!(),
         }
     }
@@ -58,5 +66,8 @@ impl SquareChannel {
         }
 
         return 0.0; // TODO:
+    }
+
+    fn trigger(&mut self) {
     }
 }

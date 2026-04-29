@@ -1,5 +1,6 @@
 mod frame_sequencer;
 mod master_volume;
+mod period_control;
 mod sample_buffer;
 mod sound_panning;
 mod sound_status;
@@ -171,6 +172,7 @@ impl Apu {
         self.frame_sequencer = FrameSequencer::default();
 
         self.channel_1 = SquareChannel::default();
+
         self.sample_buffer.clear();
     }
 }
