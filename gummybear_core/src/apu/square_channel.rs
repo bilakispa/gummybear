@@ -24,7 +24,6 @@ impl SquareChannel {
         match offset {
             NRX0_OFFSET => UNUSED_BYTE, // TODO:
             NRX1_OFFSET => UNUSED_BYTE | self.length_counter.timer_mask,
-            NRX2_OFFSET => UNUSED_BYTE, // TODO:
             NRX2_OFFSET => self.volume_envelope.read_byte(),
             NRX3_OFFSET => UNUSED_BYTE,
             NRX4_OFFSET => self.period_control.read_high(),
@@ -35,7 +34,6 @@ impl SquareChannel {
     pub fn write_byte(&mut self, offset: usize, value: u8) {
         match offset {
             NRX0_OFFSET => {} // TODO:
-            NRX2_OFFSET => {} // TODO:
             NRX1_OFFSET => {
                 // TODO: square_wave.write_byte
                 self.length_counter.write_byte(value);
@@ -93,7 +91,9 @@ impl SquareChannel {
         if !self.volume_envelope.is_dac_enabled() {
             return;
         }
+
         self.enabled.set(true);
+
         if self.length_counter.is_expired() {
             self.length_counter.reset();
         }
