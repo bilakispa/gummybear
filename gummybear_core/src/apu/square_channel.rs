@@ -1,9 +1,12 @@
+mod square_wave;
+
 use std::{cell::Cell, rc::Rc};
 
 use super::length_counter::SquareLength;
 use super::period_control::PeriodControl;
 use super::volume_envelope::VolumeEnvelope;
 use super::UNUSED_BYTE;
+use square_wave::SquareWave;
 
 const NRX0_OFFSET: usize = 0;
 const NRX1_OFFSET: usize = 1;
@@ -14,6 +17,7 @@ const NRX4_OFFSET: usize = 4;
 #[derive(Default)]
 pub struct SquareChannel {
     pub enabled: Rc<Cell<bool>>,
+    square_wave: SquareWave,
     length_counter: SquareLength,
     volume_envelope: VolumeEnvelope,
     period_control: PeriodControl,
@@ -23,7 +27,7 @@ impl SquareChannel {
     pub fn read_byte(&self, offset: usize) -> u8 {
         match offset {
             NRX0_OFFSET => UNUSED_BYTE, // TODO:
-            NRX1_OFFSET => UNUSED_BYTE | self.length_counter.timer_mask,
+            NRX1_OFFSET => self.square_wave.read_byte() | self.length_counter.timer_mask,
             NRX2_OFFSET => self.volume_envelope.read_byte(),
             NRX3_OFFSET => UNUSED_BYTE,
             NRX4_OFFSET => self.period_control.read_high(),
@@ -35,7 +39,7 @@ impl SquareChannel {
         match offset {
             NRX0_OFFSET => {} // TODO:
             NRX1_OFFSET => {
-                // TODO: square_wave.write_byte
+                self.square_wave.write_byte(value);
                 self.length_counter.write_byte(value);
             }
             NRX2_OFFSET => {
@@ -62,7 +66,8 @@ impl SquareChannel {
             return;
         }
 
-        // TODO:
+        self.square_wave
+            .step(self.period_control.period.into(), cpu_cycles);
     }
 
     pub fn clock_length(&mut self) {
@@ -84,6 +89,10 @@ impl SquareChannel {
             return 0.0;
         }
 
+        if self.square_wave.sample() == 0.0 {
+            return 0.0;
+        }
+
         self.volume_envelope.get_amplitude()
     }
 
@@ -93,6 +102,8 @@ impl SquareChannel {
         }
 
         self.enabled.set(true);
+
+        self.square_wave.reset(self.period_control.period.into());
 
         if self.length_counter.is_expired() {
             self.length_counter.reset();

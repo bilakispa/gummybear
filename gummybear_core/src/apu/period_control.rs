@@ -2,6 +2,8 @@ mod period;
 
 use period::Period;
 
+pub use period::MAX_PERIOD_VALUE;
+
 const UNUSED_HIGH_BIT_MASK: u8 = 0b1011_1111;
 
 const LENGTH_ENABLED_SHIFT: u8 = 6;

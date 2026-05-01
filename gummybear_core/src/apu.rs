@@ -19,6 +19,8 @@ use sound_panning::SoundPanning;
 use sound_status::SoundStatus;
 use square_channel::SquareChannel;
 
+pub const APU_CLOCK_SPEED: usize = 1_048_576; // 1.048576 MHz
+
 const UNUSED_BYTE: u8 = 0xFF;
 
 const CHANNEL_1_START_ADDRESS: usize = 0xFF10;
