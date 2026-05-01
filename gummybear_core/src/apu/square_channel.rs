@@ -2,6 +2,7 @@ use std::{cell::Cell, rc::Rc};
 
 use super::length_counter::SquareLength;
 use super::period_control::PeriodControl;
+use super::volume_envelope::VolumeEnvelope;
 use super::UNUSED_BYTE;
 
 const NRX0_OFFSET: usize = 0;
@@ -14,6 +15,7 @@ const NRX4_OFFSET: usize = 4;
 pub struct SquareChannel {
     pub enabled: Rc<Cell<bool>>,
     length_counter: SquareLength,
+    volume_envelope: VolumeEnvelope,
     period_control: PeriodControl,
 }
 
@@ -23,6 +25,7 @@ impl SquareChannel {
             NRX0_OFFSET => UNUSED_BYTE, // TODO:
             NRX1_OFFSET => UNUSED_BYTE | self.length_counter.timer_mask,
             NRX2_OFFSET => UNUSED_BYTE, // TODO:
+            NRX2_OFFSET => self.volume_envelope.read_byte(),
             NRX3_OFFSET => UNUSED_BYTE,
             NRX4_OFFSET => self.period_control.read_high(),
             _ => unreachable!(),
@@ -36,6 +39,13 @@ impl SquareChannel {
             NRX1_OFFSET => {
                 // TODO: square_wave.write_byte
                 self.length_counter.write_byte(value);
+            }
+            NRX2_OFFSET => {
+                self.volume_envelope.write_byte(value);
+
+                if !self.volume_envelope.is_dac_enabled() {
+                    self.enabled.set(false);
+                }
             }
             NRX3_OFFSET => self.period_control.write_low(value),
             NRX4_OFFSET => {
@@ -68,7 +78,7 @@ impl SquareChannel {
     }
 
     pub fn clock_volume_envelope(&mut self) {
-        // TODO:
+        self.volume_envelope.tick();
     }
 
     pub fn get_amplitude(&self) -> f32 {
@@ -76,9 +86,20 @@ impl SquareChannel {
             return 0.0;
         }
 
-        return 0.0; // TODO:
+        self.volume_envelope.get_amplitude()
     }
 
     fn trigger(&mut self) {
+        if !self.volume_envelope.is_dac_enabled() {
+            return;
+        }
+        self.enabled.set(true);
+        if self.length_counter.is_expired() {
+            self.length_counter.reset();
+        }
+
+        self.volume_envelope.reset();
+
+        self.period_control.triggered = false;
     }
 }

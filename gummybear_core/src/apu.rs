@@ -6,6 +6,7 @@ mod sample_buffer;
 mod sound_panning;
 mod sound_status;
 mod square_channel;
+mod volume_envelope;
 
 use std::{cell::Cell, rc::Rc};
 
