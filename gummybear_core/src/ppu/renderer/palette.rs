@@ -1,3 +1,5 @@
+pub const COLOR_MASK: u8 = 0b11;
+
 #[derive(Clone, Copy)]
 pub struct Palette {
     data: u8,
@@ -22,6 +24,6 @@ impl Palette {
 
     pub fn apply_color(&self, pixel_value: u8) -> u8 {
         let shift = pixel_value * 2;
-        (self.data >> shift) & 0b11
+        (self.data >> shift) & COLOR_MASK
     }
 }

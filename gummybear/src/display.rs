@@ -1,3 +1,6 @@
+mod palette_type;
+mod screen_palette;
+
 use sdl2::{
     pixels::{Color, PixelFormatEnum},
     render::{Canvas, TextureCreator},
@@ -8,17 +11,15 @@ use sdl2::{
 use gummybear_core::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
 use crate::args::DisplayArgs;
-const GRAYSCALE_RGB: [(u8, u8, u8); 4] = [
-    (255, 255, 255), // White
-    (192, 192, 192), // Light gray
-    (96, 96, 96),    // Dark gray
-    (0, 0, 0),       // Black
-];
+pub use palette_type::PaletteType;
+use screen_palette::ScreenPalette;
+
 const BYTES_PER_PIXEL: usize = 3;
 
 pub struct Display {
     canvas: Canvas<Window>,
     texture_creator: TextureCreator<WindowContext>,
+    screen_palette: ScreenPalette,
 }
 
 impl Display {
@@ -47,6 +48,7 @@ impl Display {
         Ok(Display {
             canvas,
             texture_creator,
+            screen_palette: display_args.palette.into(),
         })
     }
 
@@ -67,13 +69,11 @@ impl Display {
             for (y, row) in framebuffer.iter().enumerate() {
                 let row_offset = y * pitch;
 
-                for (x, &pixel_value) in row.iter().enumerate() {
-                    let rbg = GRAYSCALE_RGB[pixel_value as usize % GRAYSCALE_RGB.len()];
-
+                for (x, &color_index) in row.iter().enumerate() {
+                    let rgb = self.screen_palette.rgb(color_index);
                     let offset = row_offset + x * BYTES_PER_PIXEL;
-                    buffer[offset] = rbg.0;
-                    buffer[offset + 1] = rbg.1;
-                    buffer[offset + 2] = rbg.2;
+
+                    buffer[offset..offset + 3].copy_from_slice(&rgb);
                 }
             }
         })?;

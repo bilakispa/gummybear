@@ -7,6 +7,7 @@ use crate::ppu::{lcd_control::LCDControl, Vram};
 use palette::Palette;
 use tile_cache::TileCache;
 
+pub use palette::COLOR_MASK;
 pub use tile_cache::cached_tile::TILE_SIZE;
 
 pub const SCREEN_WIDTH: usize = 160;
