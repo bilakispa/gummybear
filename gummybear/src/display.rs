@@ -7,7 +7,7 @@ use sdl2::{
 
 use gummybear_core::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
-use crate::cli::DisplayArgs;
+use crate::args::DisplayArgs;
 const GRAYSCALE_RGB: [(u8, u8, u8); 4] = [
     (255, 255, 255), // White
     (192, 192, 192), // Light gray

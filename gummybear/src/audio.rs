@@ -3,7 +3,7 @@ use sdl2::Sdl;
 
 use gummybear_core::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
 
-use crate::cli::AudioArgs;
+use crate::args::AudioArgs;
 
 const MAX_AUDIO_QUEUE_SIZE: u32 = SAMPLE_BUFFER_SIZE as u32 * 8;
 

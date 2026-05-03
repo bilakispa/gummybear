@@ -1,10 +1,10 @@
+mod args;
 mod audio;
-mod cli;
 mod display;
 mod file;
 mod input;
 
-use cli::Args;
+use args::Args;
 use log::error;
 use std::time::Duration;
 
