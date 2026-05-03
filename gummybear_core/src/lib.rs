@@ -29,7 +29,7 @@ use timer::Timer;
 
 pub use apu::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
 pub use joypad::{ActionButton, DirectionalButton, JoypadButton};
-pub use ppu::renderer::{SCREEN_HEIGHT, SCREEN_WIDTH};
+pub use ppu::renderer::{COLOR_MASK, SCREEN_HEIGHT, SCREEN_WIDTH};
 
 const FRAME_PER_SECOND: usize = 60;
 const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;

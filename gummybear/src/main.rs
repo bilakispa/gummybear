@@ -1,10 +1,10 @@
+mod args;
 mod audio;
-mod cli;
 mod display;
 mod file;
 mod input;
 
-use cli::Args;
+use args::Args;
 use log::error;
 use std::time::Duration;
 
@@ -40,8 +40,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let sdl_context = sdl2::init().map_err(|e| e.to_string())?;
 
     let mut input = Input::new(&sdl_context)?;
-    let mut display = Display::new(&sdl_context, args.scale)?;
-    let mut audio = Audio::new(&sdl_context)?;
+    let mut display = Display::new(&sdl_context, args.display)?;
+    let mut audio = Audio::new(&sdl_context, args.audio)?;
 
     run(&mut core, &mut input, &mut display, &mut audio)?;
 
