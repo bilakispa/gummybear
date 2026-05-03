@@ -25,6 +25,8 @@ const UNUSED_BYTE: u8 = 0xFF;
 
 const CHANNEL_1_START_ADDRESS: usize = 0xFF10;
 const CHANNEL_1_END_ADDRESS: usize = 0xFF14;
+const CHANNEL_2_START_ADDRESS: usize = 0xFF15;
+const CHANNEL_2_END_ADDRESS: usize = 0xFF19;
 
 const NR50_ADDRESS: usize = 0xFF24;
 const NR51_ADDRESS: usize = 0xFF25;
@@ -45,6 +47,7 @@ pub struct Apu {
     frame_sequencer: FrameSequencer,
 
     channel_1: SquareChannel,
+    channel_2: SquareChannel,
 
     master_volume: MasterVolume,
     sound_panning: SoundPanning,
@@ -54,9 +57,10 @@ pub struct Apu {
 impl Default for Apu {
     fn default() -> Self {
         let channel_1 = SquareChannel::default().with_sweep();
+        let channel_2 = SquareChannel::default();
 
         let channel_1_enabled = Rc::clone(&channel_1.enabled);
-        let channel_2_enabled: Rc<Cell<bool>> = Default::default();
+        let channel_2_enabled: Rc<Cell<bool>> = Rc::clone(&channel_2.enabled);
         let channel_3_enabled: Rc<Cell<bool>> = Default::default();
         let channel_4_enabled: Rc<Cell<bool>> = Default::default();
 
@@ -64,11 +68,12 @@ impl Default for Apu {
             sample_buffer: SampleBuffer::default(),
             frame_sequencer: FrameSequencer::default(),
             channel_1,
+            channel_2,
             master_volume: MasterVolume::default(),
             sound_panning: SoundPanning::default(),
             sound_status: SoundStatus::new(
                 channel_1_enabled,
-                Rc::clone(&channel_2_enabled),
+                channel_2_enabled,
                 Rc::clone(&channel_3_enabled),
                 Rc::clone(&channel_4_enabled),
             ),
@@ -82,6 +87,10 @@ impl Apu {
             CHANNEL_1_START_ADDRESS..=CHANNEL_1_END_ADDRESS => {
                 let offset = address - CHANNEL_1_START_ADDRESS;
                 self.channel_1.read_byte(offset)
+            }
+            CHANNEL_2_START_ADDRESS..=CHANNEL_2_END_ADDRESS => {
+                let offset = address - CHANNEL_2_START_ADDRESS;
+                self.channel_2.read_byte(offset)
             }
             NR50_ADDRESS => self.master_volume.into(),
             NR51_ADDRESS => self.sound_panning.into(),
@@ -102,6 +111,10 @@ impl Apu {
             CHANNEL_1_START_ADDRESS..=CHANNEL_1_END_ADDRESS => {
                 let offset = address - CHANNEL_1_START_ADDRESS;
                 self.channel_1.write_byte(offset, value);
+            }
+            CHANNEL_2_START_ADDRESS..=CHANNEL_2_END_ADDRESS => {
+                let offset = address - CHANNEL_2_START_ADDRESS;
+                self.channel_2.write_byte(offset, value);
             }
             NR50_ADDRESS => self.master_volume = value.into(),
             NR51_ADDRESS => self.sound_panning = value.into(),
@@ -128,6 +141,7 @@ impl Apu {
         self.frame_sequencer.step(cpu_cycles, |sequencer_events| {
             if sequencer_events.length_tick {
                 self.channel_1.clock_length();
+                self.channel_2.clock_length();
             }
 
             if sequencer_events.sweep_tick {
@@ -136,10 +150,12 @@ impl Apu {
 
             if sequencer_events.volume_envelope_tick {
                 self.channel_1.clock_volume_envelope();
+                self.channel_2.clock_volume_envelope();
             }
         });
 
         self.channel_1.step(cpu_cycles);
+        self.channel_2.step(cpu_cycles);
 
         self.sample_buffer.step(cpu_cycles);
         for _ in 0..self.sample_buffer.flush_queue() {
@@ -149,7 +165,12 @@ impl Apu {
     }
 
     fn mix_sample(&mut self) -> (f32, f32) {
-        let channel_outputs = [self.channel_1.get_amplitude(), 0.0, 0.0, 0.0];
+        let channel_outputs = [
+            self.channel_1.get_amplitude(),
+            self.channel_2.get_amplitude(),
+            0.0,
+            0.0,
+        ];
 
         let mut left = 0.0;
         let mut right = 0.0;
@@ -176,6 +197,7 @@ impl Apu {
         self.frame_sequencer = FrameSequencer::default();
 
         self.channel_1 = SquareChannel::default().with_sweep();
+        self.channel_2 = SquareChannel::default();
 
         self.sample_buffer.clear();
     }
