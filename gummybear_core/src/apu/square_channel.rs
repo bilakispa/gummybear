@@ -1,4 +1,5 @@
 mod square_wave;
+mod sweep;
 
 use std::{cell::Cell, rc::Rc};
 
@@ -7,6 +8,7 @@ use super::period_control::PeriodControl;
 use super::volume_envelope::VolumeEnvelope;
 use super::UNUSED_BYTE;
 use square_wave::SquareWave;
+use sweep::Sweep;
 
 const NRX0_OFFSET: usize = 0;
 const NRX1_OFFSET: usize = 1;
@@ -18,6 +20,7 @@ const NRX4_OFFSET: usize = 4;
 pub struct SquareChannel {
     pub enabled: Rc<Cell<bool>>,
     square_wave: SquareWave,
+    sweep: Sweep,
     length_counter: SquareLength,
     volume_envelope: VolumeEnvelope,
     period_control: PeriodControl,
@@ -26,7 +29,7 @@ pub struct SquareChannel {
 impl SquareChannel {
     pub fn read_byte(&self, offset: usize) -> u8 {
         match offset {
-            NRX0_OFFSET => UNUSED_BYTE, // TODO:
+            NRX0_OFFSET => self.sweep.read_byte(),
             NRX1_OFFSET => self.square_wave.read_byte() | self.length_counter.timer_mask,
             NRX2_OFFSET => self.volume_envelope.read_byte(),
             NRX3_OFFSET => UNUSED_BYTE,
@@ -37,7 +40,7 @@ impl SquareChannel {
 
     pub fn write_byte(&mut self, offset: usize, value: u8) {
         match offset {
-            NRX0_OFFSET => {} // TODO:
+            NRX0_OFFSET => self.sweep.write_byte(value),
             NRX1_OFFSET => {
                 self.square_wave.write_byte(value);
                 self.length_counter.write_byte(value);
@@ -80,6 +83,16 @@ impl SquareChannel {
         }
     }
 
+    pub fn clock_sweep(&mut self) {
+        if let Some(next_period) = self.sweep.tick() {
+            self.period_control.period = next_period.into();
+        }
+
+        if self.sweep.overflow {
+            self.enabled.set(false);
+        }
+    }
+
     pub fn clock_volume_envelope(&mut self) {
         self.volume_envelope.tick();
     }
@@ -102,7 +115,6 @@ impl SquareChannel {
         }
 
         self.enabled.set(true);
-
         self.square_wave.reset(self.period_control.period.into());
 
         if self.length_counter.is_expired() {
@@ -110,6 +122,11 @@ impl SquareChannel {
         }
 
         self.volume_envelope.reset();
+
+        self.sweep.trigger(self.period_control.period.into());
+        if self.sweep.overflow {
+            self.enabled.set(false);
+        }
 
         self.period_control.triggered = false;
     }

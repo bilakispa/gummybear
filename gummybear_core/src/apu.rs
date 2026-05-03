@@ -131,7 +131,7 @@ impl Apu {
             }
 
             if sequencer_events.sweep_tick {
-                // TODO:
+                self.channel_1.clock_sweep();
             }
 
             if sequencer_events.volume_envelope_tick {
