@@ -7,6 +7,7 @@ use sdl2::{
 
 use gummybear_core::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
+use crate::cli::DisplayArgs;
 const GRAYSCALE_RGB: [(u8, u8, u8); 4] = [
     (255, 255, 255), // White
     (192, 192, 192), // Light gray
@@ -21,9 +22,9 @@ pub struct Display {
 }
 
 impl Display {
-    pub fn new(sdl_context: &Sdl, scale: u32) -> Result<Self, String> {
-        let scaled_width = SCREEN_WIDTH as u32 * scale;
-        let scaled_height = SCREEN_HEIGHT as u32 * scale;
+    pub fn new(sdl_context: &Sdl, display_args: DisplayArgs) -> Result<Self, String> {
+        let scaled_width = SCREEN_WIDTH as u32 * display_args.scale;
+        let scaled_height = SCREEN_HEIGHT as u32 * display_args.scale;
 
         let video_subsystem = sdl_context.video()?;
 

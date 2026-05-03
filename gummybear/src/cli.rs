@@ -1,5 +1,11 @@
+mod audio_args;
+mod display_args;
+
 use clap::Parser;
 use std::path::PathBuf;
+
+pub use audio_args::AudioArgs;
+pub use display_args::DisplayArgs;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -10,16 +16,16 @@ use std::path::PathBuf;
 )]
 pub struct Args {
     #[arg(short, long, value_name = "FILE")]
-    pub rom: PathBuf,
-
-    #[arg(short, long, value_name = "FILE")]
     pub bios: PathBuf,
 
-    #[arg(short, long, default_value = "4", value_name = "SCALE")]
-    pub scale: u32,
+    #[arg(short, long, value_name = "FILE")]
+    pub rom: PathBuf,
 
-    #[arg(short, long, default_value = "false")]
-    pub mute: bool,
+    #[command(flatten)]
+    pub audio: AudioArgs,
+
+    #[command(flatten)]
+    pub display: DisplayArgs,
 }
 
 impl Args {

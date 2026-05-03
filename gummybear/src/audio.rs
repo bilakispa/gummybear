@@ -3,6 +3,8 @@ use sdl2::Sdl;
 
 use gummybear_core::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
 
+use crate::cli::AudioArgs;
+
 const MAX_AUDIO_QUEUE_SIZE: u32 = SAMPLE_BUFFER_SIZE as u32 * 8;
 
 pub struct Audio {
@@ -11,7 +13,7 @@ pub struct Audio {
 }
 
 impl Audio {
-    pub fn new(sdl_context: &Sdl, muted: bool) -> Result<Self, String> {
+    pub fn new(sdl_context: &Sdl, audio_args: AudioArgs) -> Result<Self, String> {
         let audio_subsystem = sdl_context.audio()?;
 
         let desired_spec = AudioSpecDesired {
@@ -24,7 +26,10 @@ impl Audio {
 
         device.resume();
 
-        Ok(Self { device, muted })
+        Ok(Self {
+            device,
+            muted: audio_args.mute,
+        })
     }
 
     pub fn play_samples(&mut self, audio_samples: Vec<f32>) -> Result<(), String> {
