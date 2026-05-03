@@ -41,7 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut input = Input::new(&sdl_context)?;
     let mut display = Display::new(&sdl_context, args.scale)?;
-    let mut audio = Audio::new(&sdl_context)?;
+    let mut audio = Audio::new(&sdl_context, args.mute)?;
 
     run(&mut core, &mut input, &mut display, &mut audio)?;
 
