@@ -1,8 +1,12 @@
 mod frame_sequencer;
+mod length_counter;
 mod master_volume;
+mod period_control;
 mod sample_buffer;
 mod sound_panning;
 mod sound_status;
+mod square_channel;
+mod volume_envelope;
 
 use std::{cell::Cell, rc::Rc};
 
@@ -13,12 +17,20 @@ use master_volume::MasterVolume;
 use sample_buffer::SampleBuffer;
 use sound_panning::SoundPanning;
 use sound_status::SoundStatus;
+use square_channel::SquareChannel;
+
+pub const APU_CLOCK_SPEED: usize = 1_048_576; // 1.048576 MHz
+
+const UNUSED_BYTE: u8 = 0xFF;
+
+const CHANNEL_1_START_ADDRESS: usize = 0xFF10;
+const CHANNEL_1_END_ADDRESS: usize = 0xFF14;
 
 const NR50_ADDRESS: usize = 0xFF24;
 const NR51_ADDRESS: usize = 0xFF25;
 const NR52_ADDRESS: usize = 0xFF26;
 
-pub const APU_START_ADDRESS: usize = 0xFF10;
+pub const APU_START_ADDRESS: usize = CHANNEL_1_START_ADDRESS;
 pub const APU_END_ADDRESS: usize = 0xFF3F;
 
 const CHANNEL_COUNT: usize = 4;
@@ -28,32 +40,38 @@ pub const SAMPLE_BUFFER_SIZE: u16 = 1024;
 pub const SAMPLE_RATE: i32 = 44100;
 
 pub struct Apu {
+    pub sample_buffer: SampleBuffer,
+
+    frame_sequencer: FrameSequencer,
+
+    channel_1: SquareChannel,
+
     master_volume: MasterVolume,
     sound_panning: SoundPanning,
     sound_status: SoundStatus,
-    frame_sequencer: FrameSequencer,
-
-    pub sample_buffer: SampleBuffer,
 }
 
 impl Default for Apu {
     fn default() -> Self {
-        let channel_1_enabled: Rc<Cell<bool>> = Default::default();
+        let channel_1 = SquareChannel::default();
+
+        let channel_1_enabled = Rc::clone(&channel_1.enabled);
         let channel_2_enabled: Rc<Cell<bool>> = Default::default();
         let channel_3_enabled: Rc<Cell<bool>> = Default::default();
         let channel_4_enabled: Rc<Cell<bool>> = Default::default();
 
         Self {
+            sample_buffer: SampleBuffer::default(),
+            frame_sequencer: FrameSequencer::default(),
+            channel_1,
             master_volume: MasterVolume::default(),
             sound_panning: SoundPanning::default(),
             sound_status: SoundStatus::new(
-                Rc::clone(&channel_1_enabled),
+                channel_1_enabled,
                 Rc::clone(&channel_2_enabled),
                 Rc::clone(&channel_3_enabled),
                 Rc::clone(&channel_4_enabled),
             ),
-            frame_sequencer: FrameSequencer::default(),
-            sample_buffer: SampleBuffer::default(),
         }
     }
 }
@@ -61,12 +79,16 @@ impl Default for Apu {
 impl Apu {
     pub fn read_byte(&self, address: usize) -> u8 {
         match address {
+            CHANNEL_1_START_ADDRESS..=CHANNEL_1_END_ADDRESS => {
+                let offset = address - CHANNEL_1_START_ADDRESS;
+                self.channel_1.read_byte(offset)
+            }
             NR50_ADDRESS => self.master_volume.into(),
             NR51_ADDRESS => self.sound_panning.into(),
             NR52_ADDRESS => self.sound_status.read_byte(),
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
-                0xFF
+                UNUSED_BYTE
             }
         }
     }
@@ -77,6 +99,10 @@ impl Apu {
         }
 
         match address {
+            CHANNEL_1_START_ADDRESS..=CHANNEL_1_END_ADDRESS => {
+                let offset = address - CHANNEL_1_START_ADDRESS;
+                self.channel_1.write_byte(offset, value);
+            }
             NR50_ADDRESS => self.master_volume = value.into(),
             NR51_ADDRESS => self.sound_panning = value.into(),
             NR52_ADDRESS => {
@@ -101,19 +127,19 @@ impl Apu {
 
         self.frame_sequencer.step(cpu_cycles, |sequencer_events| {
             if sequencer_events.length_tick {
-                // TODO:
+                self.channel_1.clock_length();
             }
 
             if sequencer_events.sweep_tick {
-                // TODO:
+                self.channel_1.clock_sweep();
             }
 
             if sequencer_events.volume_envelope_tick {
-                // TODO:
+                self.channel_1.clock_volume_envelope();
             }
         });
 
-        // TODO: Step channels
+        self.channel_1.step(cpu_cycles);
 
         self.sample_buffer.step(cpu_cycles);
         for _ in 0..self.sample_buffer.flush_queue() {
@@ -123,7 +149,7 @@ impl Apu {
     }
 
     fn mix_sample(&mut self) -> (f32, f32) {
-        let channel_outputs = [0.0, 0.0, 0.0, 0.0];
+        let channel_outputs = [self.channel_1.get_amplitude(), 0.0, 0.0, 0.0];
 
         let mut left = 0.0;
         let mut right = 0.0;
@@ -148,6 +174,8 @@ impl Apu {
         self.sound_status.clear_channel_flags();
 
         self.frame_sequencer = FrameSequencer::default();
+
+        self.channel_1 = SquareChannel::default();
 
         self.sample_buffer.clear();
     }

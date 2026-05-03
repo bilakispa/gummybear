@@ -1,0 +1,133 @@
+mod square_wave;
+mod sweep;
+
+use std::{cell::Cell, rc::Rc};
+
+use super::length_counter::SquareLength;
+use super::period_control::PeriodControl;
+use super::volume_envelope::VolumeEnvelope;
+use super::UNUSED_BYTE;
+use square_wave::SquareWave;
+use sweep::Sweep;
+
+const NRX0_OFFSET: usize = 0;
+const NRX1_OFFSET: usize = 1;
+const NRX2_OFFSET: usize = 2;
+const NRX3_OFFSET: usize = 3;
+const NRX4_OFFSET: usize = 4;
+
+#[derive(Default)]
+pub struct SquareChannel {
+    pub enabled: Rc<Cell<bool>>,
+    square_wave: SquareWave,
+    sweep: Sweep,
+    length_counter: SquareLength,
+    volume_envelope: VolumeEnvelope,
+    period_control: PeriodControl,
+}
+
+impl SquareChannel {
+    pub fn read_byte(&self, offset: usize) -> u8 {
+        match offset {
+            NRX0_OFFSET => self.sweep.read_byte(),
+            NRX1_OFFSET => self.square_wave.read_byte() | self.length_counter.timer_mask,
+            NRX2_OFFSET => self.volume_envelope.read_byte(),
+            NRX3_OFFSET => UNUSED_BYTE,
+            NRX4_OFFSET => self.period_control.read_high(),
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn write_byte(&mut self, offset: usize, value: u8) {
+        match offset {
+            NRX0_OFFSET => self.sweep.write_byte(value),
+            NRX1_OFFSET => {
+                self.square_wave.write_byte(value);
+                self.length_counter.write_byte(value);
+            }
+            NRX2_OFFSET => {
+                self.volume_envelope.write_byte(value);
+
+                if !self.volume_envelope.is_dac_enabled() {
+                    self.enabled.set(false);
+                }
+            }
+            NRX3_OFFSET => self.period_control.write_low(value),
+            NRX4_OFFSET => {
+                self.period_control.write_high(value);
+
+                if self.period_control.triggered {
+                    self.trigger();
+                }
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn step(&mut self, cpu_cycles: u16) {
+        if !self.enabled.get() {
+            return;
+        }
+
+        self.square_wave
+            .step(self.period_control.period.into(), cpu_cycles);
+    }
+
+    pub fn clock_length(&mut self) {
+        if self.period_control.length_enabled {
+            self.length_counter.tick();
+
+            if self.length_counter.is_expired() {
+                self.enabled.set(false);
+            }
+        }
+    }
+
+    pub fn clock_sweep(&mut self) {
+        if let Some(next_period) = self.sweep.tick() {
+            self.period_control.period = next_period.into();
+        }
+
+        if self.sweep.overflow {
+            self.enabled.set(false);
+        }
+    }
+
+    pub fn clock_volume_envelope(&mut self) {
+        self.volume_envelope.tick();
+    }
+
+    pub fn get_amplitude(&self) -> f32 {
+        if !self.enabled.get() {
+            return 0.0;
+        }
+
+        if self.square_wave.sample() == 0.0 {
+            return 0.0;
+        }
+
+        self.volume_envelope.get_amplitude()
+    }
+
+    fn trigger(&mut self) {
+        if !self.volume_envelope.is_dac_enabled() {
+            return;
+        }
+
+        self.enabled.set(true);
+        self.square_wave.reset(self.period_control.period.into());
+
+        if self.length_counter.is_expired() {
+            self.length_counter.reset();
+        }
+
+        self.volume_envelope.reset();
+
+        self.sweep.trigger(self.period_control.period.into());
+        if self.sweep.overflow {
+            self.enabled.set(false);
+        }
+
+        self.period_control.triggered = false;
+    }
+}
