@@ -53,7 +53,7 @@ pub struct Apu {
 
 impl Default for Apu {
     fn default() -> Self {
-        let channel_1 = SquareChannel::default();
+        let channel_1 = SquareChannel::default().with_sweep();
 
         let channel_1_enabled = Rc::clone(&channel_1.enabled);
         let channel_2_enabled: Rc<Cell<bool>> = Default::default();
@@ -175,7 +175,7 @@ impl Apu {
 
         self.frame_sequencer = FrameSequencer::default();
 
-        self.channel_1 = SquareChannel::default();
+        self.channel_1 = SquareChannel::default().with_sweep();
 
         self.sample_buffer.clear();
     }

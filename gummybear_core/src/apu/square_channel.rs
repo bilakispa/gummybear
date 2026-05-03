@@ -20,16 +20,24 @@ const NRX4_OFFSET: usize = 4;
 pub struct SquareChannel {
     pub enabled: Rc<Cell<bool>>,
     square_wave: SquareWave,
-    sweep: Sweep,
+    sweep: Option<Sweep>,
     length_counter: SquareLength,
     volume_envelope: VolumeEnvelope,
     period_control: PeriodControl,
 }
 
 impl SquareChannel {
+    pub fn with_sweep(mut self) -> Self {
+        self.sweep = Some(Sweep::default());
+        self
+    }
+
     pub fn read_byte(&self, offset: usize) -> u8 {
         match offset {
-            NRX0_OFFSET => self.sweep.read_byte(),
+            NRX0_OFFSET => self
+                .sweep
+                .as_ref()
+                .map_or(UNUSED_BYTE, |sweep| sweep.read_byte()),
             NRX1_OFFSET => self.square_wave.read_byte() | self.length_counter.timer_mask,
             NRX2_OFFSET => self.volume_envelope.read_byte(),
             NRX3_OFFSET => UNUSED_BYTE,
@@ -40,7 +48,11 @@ impl SquareChannel {
 
     pub fn write_byte(&mut self, offset: usize, value: u8) {
         match offset {
-            NRX0_OFFSET => self.sweep.write_byte(value),
+            NRX0_OFFSET => {
+                if let Some(sweep) = self.sweep.as_mut() {
+                    sweep.write_byte(value);
+                }
+            }
             NRX1_OFFSET => {
                 self.square_wave.write_byte(value);
                 self.length_counter.write_byte(value);
@@ -84,11 +96,15 @@ impl SquareChannel {
     }
 
     pub fn clock_sweep(&mut self) {
-        if let Some(next_period) = self.sweep.tick() {
+        let Some(sweep) = self.sweep.as_mut() else {
+            return;
+        };
+
+        if let Some(next_period) = sweep.tick() {
             self.period_control.period = next_period.into();
         }
 
-        if self.sweep.overflow {
+        if sweep.overflow {
             self.enabled.set(false);
         }
     }
@@ -123,9 +139,11 @@ impl SquareChannel {
 
         self.volume_envelope.reset();
 
-        self.sweep.trigger(self.period_control.period.into());
-        if self.sweep.overflow {
-            self.enabled.set(false);
+        if let Some(sweep) = self.sweep.as_mut() {
+            sweep.trigger(self.period_control.period.into());
+            if sweep.overflow {
+                self.enabled.set(false);
+            }
         }
 
         self.period_control.triggered = false;
