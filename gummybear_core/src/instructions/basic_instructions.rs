@@ -1,4 +1,4 @@
-use log::info;
+use log::trace;
 
 use crate::{
     cpu::Cpu,
@@ -265,13 +265,13 @@ pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, Instruct
 }
 
 fn nop() -> Result<u16, InstructionError> {
-    info!("NOP");
+    trace!("NOP");
 
     Ok(4)
 }
 
 fn halt(cpu: &mut Cpu) -> Result<u16, InstructionError> {
-    info!("HALT");
+    trace!("HALT");
 
     cpu.halted = true;
 
@@ -279,7 +279,7 @@ fn halt(cpu: &mut Cpu) -> Result<u16, InstructionError> {
 }
 
 fn stop(cpu: &mut Cpu) -> Result<u16, InstructionError> {
-    info!("STOP");
+    trace!("STOP");
 
     cpu.stopped = true;
 
@@ -287,17 +287,17 @@ fn stop(cpu: &mut Cpu) -> Result<u16, InstructionError> {
 }
 
 fn ei(cpu: &mut Cpu) -> Result<u16, InstructionError> {
-    cpu.ime.schedule_enable();
+    trace!("EI");
 
-    info!("EI");
+    cpu.ime.schedule_enable();
 
     Ok(4)
 }
 
 fn di(cpu: &mut Cpu) -> Result<u16, InstructionError> {
-    cpu.ime.disable();
+    trace!("DI");
 
-    info!("DI");
+    cpu.ime.disable();
 
     Ok(4)
 }
@@ -328,14 +328,14 @@ fn ld_byte(
     target: Register,
     source: LDByteSource,
 ) -> Result<u16, InstructionError> {
+    trace!("LD {:?}, {:?}", target, source);
+
     let (cycles, value) = match source {
         LDByteSource::Register(register) => (4, load_from_register(cpu, register)),
         LDByteSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
     };
 
     store_to_register(cpu, target, value);
-
-    info!("LD {:?}, {:?}", target, source);
 
     Ok(cycles)
 }
@@ -366,16 +366,15 @@ fn ldi_read(
     target: Register,
     source: LDIOffset,
 ) -> Result<u16, InstructionError> {
+    trace!("LD {:?}, {:?}", target, source);
+
     let (cycles, address) = match source {
         LDIOffset::Indirect(indirect) => (8, get_indirect_address(cpu, indirect)),
         LDIOffset::Immediate => (16, read_word_from_pc(cpu, mmu)),
     };
 
     let value = mmu.read_byte(address);
-
     store_to_register(cpu, target, value);
-
-    info!("LD {:?}, {:?}", target, source);
 
     Ok(cycles)
 }
@@ -406,6 +405,8 @@ fn ldi_write(
     target: LDIOffset,
     source: LDIWriteSource,
 ) -> Result<u16, InstructionError> {
+    trace!("LD {:?}, {:?}", target, source);
+
     let address = match target {
         LDIOffset::Indirect(indirect) => get_indirect_address(cpu, indirect),
         LDIOffset::Immediate => read_word_from_pc(cpu, mmu),
@@ -417,8 +418,6 @@ fn ldi_write(
     };
 
     mmu.write_byte(address, value);
-
-    info!("LD {:?}, {:?}", target, source);
 
     let cycles = match (target, source) {
         (LDIOffset::Immediate, _) => 16,
@@ -444,8 +443,9 @@ impl std::fmt::Debug for LDHOffset {
 }
 
 fn ldh_read(cpu: &mut Cpu, mmu: &mut Mmu, source: LDHOffset) -> Result<u16, InstructionError> {
-    let memory_offset = 0xFF00;
+    trace!("LDH A, {:?}", source);
 
+    let memory_offset = 0xFF00;
     let (cycles, address) = match source {
         LDHOffset::C => (8, memory_offset + cpu.registers.bc.c as u16),
         LDHOffset::Immediate => (12, memory_offset + read_byte_from_pc(cpu, mmu) as u16),
@@ -453,22 +453,19 @@ fn ldh_read(cpu: &mut Cpu, mmu: &mut Mmu, source: LDHOffset) -> Result<u16, Inst
 
     cpu.registers.af.a = mmu.read_byte(address);
 
-    info!("LDH A, {:?}", source);
-
     Ok(cycles)
 }
 
 fn ldh_write(cpu: &mut Cpu, mmu: &mut Mmu, target: LDHOffset) -> Result<u16, InstructionError> {
-    let memory_offset = 0xFF00;
+    trace!("LDH {:?}, A", target);
 
+    let memory_offset = 0xFF00;
     let (cycles, address) = match target {
         LDHOffset::C => (8, memory_offset + cpu.registers.bc.c as u16),
         LDHOffset::Immediate => (12, memory_offset + read_byte_from_pc(cpu, mmu) as u16),
     };
 
     mmu.write_byte(address, cpu.registers.af.a);
-
-    info!("LDH {:?}, A", target);
 
     Ok(cycles)
 }
@@ -534,6 +531,8 @@ fn ld_word(
     target: LDWordTarget,
     source: LDWordSource,
 ) -> Result<u16, InstructionError> {
+    trace!("LD {:?}, {:?}", target, source);
+
     let (cycles, value) = match source {
         LDWordSource::HL => (8, cpu.registers.hl.into()),
         LDWordSource::SP => (20, cpu.registers.sp),
@@ -551,11 +550,10 @@ fn ld_word(
         }
     };
 
-    info!("LD {:?}, {:?}", target, source);
-
     Ok(cycles)
 }
 
+#[derive(Debug)]
 enum PushPopTarget {
     AF,
     BC,
@@ -575,25 +573,21 @@ impl From<PushPopTarget> for WordReg {
 }
 
 fn push(cpu: &mut Cpu, mmu: &mut Mmu, target: PushPopTarget) -> Result<u16, InstructionError> {
-    let target: WordReg = target.into();
+    trace!("PUSH {:?}", target);
 
-    let value = load_from_word_register(cpu, target);
-
+    let word_register: WordReg = target.into();
+    let value = load_from_word_register(cpu, word_register);
     push_to_stack(cpu, mmu, value);
-
-    info!("PUSH {:?}", target);
 
     Ok(16)
 }
 
 fn pop(cpu: &mut Cpu, mmu: &mut Mmu, target: PushPopTarget) -> Result<u16, InstructionError> {
-    let target: WordReg = target.into();
+    trace!("POP {:?}", target);
 
+    let word_register: WordReg = target.into();
     let value = pop_from_stack(cpu, mmu);
-
-    store_to_word_register(cpu, target, value);
-
-    info!("POP {:?}", target);
+    store_to_word_register(cpu, word_register, value);
 
     Ok(12)
 }
@@ -619,6 +613,8 @@ impl From<Register> for IncDecTarget {
 }
 
 fn inc_byte(cpu: &mut Cpu, mmu: &mut Mmu, target: IncDecTarget) -> Result<u16, InstructionError> {
+    trace!("INC {:?}", target);
+
     let (cycles, value) = match target {
         IncDecTarget::Register(register) => (4, load_from_register(cpu, register)),
         IncDecTarget::HLIndirect => (12, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -636,12 +632,12 @@ fn inc_byte(cpu: &mut Cpu, mmu: &mut Mmu, target: IncDecTarget) -> Result<u16, I
     flags.check_zero(result);
     flags.check_half_carry_add(value, 1);
 
-    info!("INC {:?}", target);
-
     Ok(cycles)
 }
 
 fn dec_byte(cpu: &mut Cpu, mmu: &mut Mmu, target: IncDecTarget) -> Result<u16, InstructionError> {
+    trace!("DEC {:?}", target);
+
     let (cycles, value) = match target {
         IncDecTarget::Register(register) => (4, load_from_register(cpu, register)),
         IncDecTarget::HLIndirect => (12, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -659,35 +655,29 @@ fn dec_byte(cpu: &mut Cpu, mmu: &mut Mmu, target: IncDecTarget) -> Result<u16, I
     flags.check_zero(result);
     flags.check_half_carry_sub(value, 1);
 
-    info!("DEC {:?}", target);
-
     Ok(cycles)
 }
 
 fn inc_word(cpu: &mut Cpu, target: WordRegNoAF) -> Result<u16, InstructionError> {
-    let target: WordReg = target.into();
+    trace!("INC {:?}", target);
 
-    let value = load_from_word_register(cpu, target);
+    let word_register: WordReg = target.into();
+    let value = load_from_word_register(cpu, word_register);
 
     let result = value.wrapping_add(1);
-
-    store_to_word_register(cpu, target, result);
-
-    info!("INC {:?}", target);
+    store_to_word_register(cpu, word_register, result);
 
     Ok(8)
 }
 
 fn dec_word(cpu: &mut Cpu, target: WordRegNoAF) -> Result<u16, InstructionError> {
-    let target: WordReg = target.into();
+    trace!("DEC {:?}", target);
 
-    let value = load_from_word_register(cpu, target);
+    let word_register: WordReg = target.into();
+    let value = load_from_word_register(cpu, word_register);
 
     let result = value.wrapping_sub(1);
-
-    store_to_word_register(cpu, target, result);
-
-    info!("DEC {:?}", target);
+    store_to_word_register(cpu, word_register, result);
 
     Ok(8)
 }
@@ -715,6 +705,8 @@ impl From<Register> for ArithmeticSource {
 }
 
 fn add(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    trace!("ADD A, {:?}", source);
+
     let (cycles, value) = match source {
         ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
         ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
@@ -731,12 +723,12 @@ fn add(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, In
 
     cpu.registers.af.a = result;
 
-    info!("ADD A, {:?}", source);
-
     Ok(cycles)
 }
 
 fn adc(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    trace!("ADC A, {:?}", source);
+
     let (cycles, value) = match source {
         ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
         ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
@@ -756,12 +748,12 @@ fn adc(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, In
 
     cpu.registers.af.a = result;
 
-    info!("ADC A, {:?}", source);
-
     Ok(cycles)
 }
 
 fn sub(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    trace!("SUB A, {:?}", source);
+
     let (cycles, value) = match source {
         ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
         ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
@@ -778,12 +770,12 @@ fn sub(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, In
 
     cpu.registers.af.a = result;
 
-    info!("SUB A, {:?}", source);
-
     Ok(cycles)
 }
 
 fn sbc(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    trace!("SBC A, {:?}", source);
+
     let (cycles, value) = match source {
         ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
         ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
@@ -803,12 +795,12 @@ fn sbc(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, In
 
     cpu.registers.af.a = result;
 
-    info!("SBC A, {:?}", source);
-
     Ok(cycles)
 }
 
 fn and(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    trace!("AND A, {:?}", source);
+
     let (cycles, value) = match source {
         ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
         ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
@@ -825,12 +817,12 @@ fn and(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, In
 
     cpu.registers.af.a = result;
 
-    info!("AND A, {:?}", source);
-
     Ok(cycles)
 }
 
 fn xor(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    trace!("XOR A, {:?}", source);
+
     let (cycles, value) = match source {
         ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
         ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
@@ -847,12 +839,12 @@ fn xor(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, In
 
     cpu.registers.af.a = result;
 
-    info!("XOR A, {:?}", source);
-
     Ok(cycles)
 }
 
 fn or(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    trace!("OR A, {:?}", source);
+
     let (cycles, value) = match source {
         ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
         ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
@@ -869,12 +861,12 @@ fn or(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, Ins
 
     cpu.registers.af.a = result;
 
-    info!("OR A, {:?}", source);
-
     Ok(cycles)
 }
 
 fn cp(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, InstructionError> {
+    trace!("CP A, {:?}", source);
+
     let (cycles, value) = match source {
         ArithmeticSource::Register(register) => (4, load_from_register(cpu, register)),
         ArithmeticSource::Immediate => (8, read_byte_from_pc(cpu, mmu)),
@@ -889,17 +881,16 @@ fn cp(cpu: &mut Cpu, mmu: &mut Mmu, source: ArithmeticSource) -> Result<u16, Ins
     flags.check_half_carry_sub(cpu.registers.af.a, value);
     flags.c = borrow;
 
-    info!("CP A, {:?}", source);
-
     Ok(cycles)
 }
 
 fn add_hl(cpu: &mut Cpu, source: WordRegNoAF) -> Result<u16, InstructionError> {
-    let source: WordReg = source.into();
+    trace!("ADD HL, {:?}", source);
 
-    let value = load_from_word_register(cpu, source);
-
+    let word_register: WordReg = source.into();
+    let value = load_from_word_register(cpu, word_register);
     let hl: u16 = cpu.registers.hl.into();
+
     let (result, carry) = hl.overflowing_add(value);
 
     let flags = &mut cpu.registers.af.f;
@@ -909,15 +900,14 @@ fn add_hl(cpu: &mut Cpu, source: WordRegNoAF) -> Result<u16, InstructionError> {
 
     cpu.registers.hl = result.into();
 
-    info!("ADD HL, {:?}", source);
-
     Ok(8)
 }
 
 fn add_sp_e8(cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
+    trace!("ADD SP, i8");
+
     let value = read_byte_from_pc(cpu, mmu);
     let signed_value = value as i8 as i16;
-
     let sp: u16 = cpu.registers.sp;
 
     let result = (sp as i16).wrapping_add(signed_value);
@@ -930,15 +920,14 @@ fn add_sp_e8(cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
 
     cpu.registers.sp = result as u16;
 
-    info!("ADD SP, i8");
-
     Ok(16)
 }
 
 fn ld_hl_sp_e8(cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
+    trace!("LD HL, SP+i8");
+
     let value = read_byte_from_pc(cpu, mmu);
     let signed_value = value as i8 as i16;
-
     let sp: u16 = cpu.registers.sp;
 
     let result = (sp as i16).wrapping_add(signed_value);
@@ -950,8 +939,6 @@ fn ld_hl_sp_e8(cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
     flags.check_carry_add_low_byte(sp, value);
 
     cpu.registers.hl = (result as u16).into();
-
-    info!("LD HL, SP+i8");
 
     Ok(12)
 }
@@ -969,6 +956,12 @@ fn jr(
     mmu: &mut Mmu,
     condition: Option<JumpCondition>,
 ) -> Result<u16, InstructionError> {
+    if let Some(cond) = &condition {
+        trace!("JR {:?}, i8", cond);
+    } else {
+        trace!("JR i8");
+    }
+
     let offset = read_byte_from_pc(cpu, mmu) as i8;
 
     let should_jump = match condition {
@@ -985,12 +978,6 @@ fn jr(
         cpu.registers.pc = cpu.registers.pc.wrapping_add(offset as u16);
     }
 
-    if condition.is_none() {
-        info!("JR i8");
-    } else {
-        info!("JR {:?}, i8", condition);
-    }
-
     Ok(cycles)
 }
 
@@ -999,6 +986,12 @@ fn jp(
     mmu: &mut Mmu,
     condition: Option<JumpCondition>,
 ) -> Result<u16, InstructionError> {
+    if let Some(cond) = &condition {
+        trace!("JP {:?}, u16", cond);
+    } else {
+        trace!("JP u16");
+    }
+
     let address = read_word_from_pc(cpu, mmu);
 
     let should_jump = match condition {
@@ -1015,19 +1008,13 @@ fn jp(
         cpu.registers.pc = address;
     }
 
-    if condition.is_none() {
-        info!("JP {:?}, u16", condition);
-    } else {
-        info!("JP u16");
-    }
-
     Ok(cycles)
 }
 
 fn jp_hl(cpu: &mut Cpu) -> Result<u16, InstructionError> {
-    cpu.registers.pc = cpu.registers.hl.into();
+    trace!("JP (HL)");
 
-    info!("JP (HL)");
+    cpu.registers.pc = cpu.registers.hl.into();
 
     Ok(4)
 }
@@ -1037,6 +1024,12 @@ fn call(
     mmu: &mut Mmu,
     condition: Option<JumpCondition>,
 ) -> Result<u16, InstructionError> {
+    if let Some(cond) = &condition {
+        trace!("CALL {:?}, u16", cond);
+    } else {
+        trace!("CALL u16");
+    }
+
     let address = read_word_from_pc(cpu, mmu);
 
     let should_call = match condition {
@@ -1054,12 +1047,6 @@ fn call(
         cpu.registers.pc = address;
     }
 
-    if condition.is_none() {
-        info!("CALL u16");
-    } else {
-        info!("CALL {:?}, u16", condition);
-    }
-
     Ok(cycles)
 }
 
@@ -1068,6 +1055,12 @@ fn ret(
     mmu: &mut Mmu,
     condition: Option<JumpCondition>,
 ) -> Result<u16, InstructionError> {
+    if let Some(cond) = &condition {
+        trace!("RET {:?}", cond);
+    } else {
+        trace!("RET");
+    }
+
     let should_return = match condition {
         None => true,
         Some(JumpCondition::C) => cpu.registers.af.f.c,
@@ -1082,20 +1075,14 @@ fn ret(
         cpu.registers.pc = pop_from_stack(cpu, mmu);
     }
 
-    if condition.is_none() {
-        info!("RET");
-    } else {
-        info!("RET {:?}", condition);
-    }
-
     Ok(cycles)
 }
 
 fn reti(cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
+    trace!("RETI");
+
     cpu.registers.pc = pop_from_stack(cpu, mmu);
     cpu.ime.enable();
-
-    info!("RETI");
 
     Ok(20)
 }
@@ -1128,15 +1115,17 @@ impl std::fmt::Debug for RstAddress {
 }
 
 fn rst(cpu: &mut Cpu, mmu: &mut Mmu, address: RstAddress) -> Result<u16, InstructionError> {
+    trace!("RST {:?}", address);
+
     push_to_stack(cpu, mmu, cpu.registers.pc);
     cpu.registers.pc = address as u16;
-
-    info!("RST {:?}", address);
 
     Ok(16)
 }
 
 fn rla(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    trace!("RLA");
+
     let flags = &mut cpu.registers.af.f;
     let carry = flags.c as u8;
 
@@ -1147,12 +1136,12 @@ fn rla(cpu: &mut Cpu) -> Result<u16, InstructionError> {
 
     cpu.registers.af.a = (cpu.registers.af.a << 1) | carry;
 
-    info!("RLA");
-
     Ok(4)
 }
 
 fn rlca(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    trace!("RLCA");
+
     let flags = &mut cpu.registers.af.f;
     flags.z = false;
     flags.n = false;
@@ -1161,12 +1150,12 @@ fn rlca(cpu: &mut Cpu) -> Result<u16, InstructionError> {
 
     cpu.registers.af.a = cpu.registers.af.a.rotate_left(1);
 
-    info!("RLCA");
-
     Ok(4)
 }
 
 fn rra(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    trace!("RRA");
+
     let flags = &mut cpu.registers.af.f;
     let carry = flags.c as u8;
 
@@ -1177,12 +1166,12 @@ fn rra(cpu: &mut Cpu) -> Result<u16, InstructionError> {
 
     cpu.registers.af.a = (cpu.registers.af.a >> 1) | (carry << 7);
 
-    info!("RRA");
-
     Ok(4)
 }
 
 fn rrca(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    trace!("RRCA");
+
     let flags = &mut cpu.registers.af.f;
     flags.z = false;
     flags.n = false;
@@ -1191,12 +1180,12 @@ fn rrca(cpu: &mut Cpu) -> Result<u16, InstructionError> {
 
     cpu.registers.af.a = cpu.registers.af.a.rotate_right(1);
 
-    info!("RRCA");
-
     Ok(4)
 }
 
 fn daa(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    trace!("DAA");
+
     let flags = &mut cpu.registers.af.f;
     let mut correction = 0;
     let mut carry = false;
@@ -1222,43 +1211,39 @@ fn daa(cpu: &mut Cpu) -> Result<u16, InstructionError> {
         flags.c = carry
     };
 
-    info!("DAA");
-
     Ok(4)
 }
 
 fn cpl(cpu: &mut Cpu) -> Result<u16, InstructionError> {
+    trace!("CPL");
+
     cpu.registers.af.a = !cpu.registers.af.a;
 
     let flags = &mut cpu.registers.af.f;
     flags.n = true;
     flags.h = true;
 
-    info!("CPL");
-
     Ok(4)
 }
 
 fn scf(cpu: &mut Cpu) -> Result<u16, InstructionError> {
-    let flags = &mut cpu.registers.af.f;
+    trace!("SCF");
 
+    let flags = &mut cpu.registers.af.f;
     flags.n = false;
     flags.h = false;
     flags.c = true;
-
-    info!("SCF");
 
     Ok(4)
 }
 
 fn ccf(cpu: &mut Cpu) -> Result<u16, InstructionError> {
-    let flags = &mut cpu.registers.af.f;
+    trace!("CCF");
 
+    let flags = &mut cpu.registers.af.f;
     flags.n = false;
     flags.h = false;
     flags.c = !flags.c;
-
-    info!("CCF");
 
     Ok(4)
 }

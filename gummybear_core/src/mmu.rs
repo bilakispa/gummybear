@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use log::warn;
+use log::{info, warn};
 
 use crate::apu::{Apu, APU_END_ADDRESS, APU_START_ADDRESS};
 use crate::boot_rom::{BootRom, BOOT_ROM_END, BOOT_ROM_START};
@@ -156,6 +156,7 @@ impl Mmu {
             OBP1_ADDRESS => self.ppu.borrow_mut().renderer.obp1 = value.into(),
             BOOT_ROM_DISABLE_ADDRESS => {
                 if value != 0 {
+                    info!("Boot ROM disabled. Entry point reached.");
                     self.boot_rom_enabled = false;
                 }
             }

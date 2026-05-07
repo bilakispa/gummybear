@@ -5,7 +5,7 @@ mod file;
 mod input;
 
 use args::Args;
-use log::error;
+use log::{debug, error};
 use std::time::Duration;
 
 use audio::Audio;
@@ -54,7 +54,13 @@ fn run(
     display: &mut Display,
     audio: &mut Audio,
 ) -> Result<(), String> {
+    let mut current_frame: u64 = 0;
+
     'running: loop {
+        if current_frame % 60 == 0 {
+            debug!("Running frame: {}", current_frame);
+        }
+
         if let Some(action) = input.poll(core) {
             match action {
                 AppAction::Quit => break 'running,
@@ -69,6 +75,8 @@ fn run(
         while audio.should_wait() {
             std::thread::sleep(Duration::from_millis(1));
         }
+
+        current_frame += 1;
     }
 
     Ok(())
