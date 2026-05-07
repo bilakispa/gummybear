@@ -1,4 +1,4 @@
-use log::info;
+use log::trace;
 
 use crate::{cpu::Cpu, instructions::helpers::store_to_register, mmu::Mmu};
 
@@ -289,6 +289,8 @@ impl From<Register> for BitOpTarget {
 }
 
 fn rl(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
+    trace!("RL {:?}", target);
+
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -308,12 +310,12 @@ fn rl(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, Instruct
         BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
 
-    info!("RL {:?}", target);
-
     Ok(cycles)
 }
 
 fn rlc(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
+    trace!("RLC {:?}", target);
+
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -332,12 +334,12 @@ fn rlc(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, Instruc
         BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
 
-    info!("RLC {:?}", target);
-
     Ok(cycles)
 }
 
 fn rr(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
+    trace!("RR {:?}", target);
+
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -357,12 +359,12 @@ fn rr(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, Instruct
         BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
 
-    info!("RR {:?}", target);
-
     Ok(cycles)
 }
 
 fn rrc(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
+    trace!("RRC {:?}", target);
+
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -381,12 +383,12 @@ fn rrc(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, Instruc
         BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
 
-    info!("RRC {:?}", target);
-
     Ok(cycles)
 }
 
 fn sla(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
+    trace!("SLA {:?}", target);
+
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -405,12 +407,12 @@ fn sla(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, Instruc
         BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
 
-    info!("SLA {:?}", target);
-
     Ok(cycles)
 }
 
 fn sra(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
+    trace!("SRA {:?}", target);
+
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -430,12 +432,12 @@ fn sra(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, Instruc
         BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
 
-    info!("SRA {:?}", target);
-
     Ok(cycles)
 }
 
 fn srl(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
+    trace!("SRL {:?}", target);
+
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -454,12 +456,12 @@ fn srl(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, Instruc
         BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
 
-    info!("SRL {:?}", target);
-
     Ok(cycles)
 }
 
 fn swap(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
+    trace!("SWAP {:?}", target);
+
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -479,8 +481,6 @@ fn swap(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, Instru
         BitOpTarget::Register(register) => store_to_register(cpu, register, result),
         BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
-
-    info!("SWAP {:?}", target);
 
     Ok(cycles)
 }
@@ -510,6 +510,8 @@ fn bit(
     bit: SelectedBit,
     target: BitOpTarget,
 ) -> Result<u16, InstructionError> {
+    trace!("BIT {:?}, {:?}", bit, target);
+
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -523,8 +525,6 @@ fn bit(
     flags.n = false;
     flags.h = true;
 
-    info!("BIT {:?},{:?}", bit, target);
-
     Ok(cycles)
 }
 
@@ -534,6 +534,8 @@ fn res(
     bit: SelectedBit,
     target: BitOpTarget,
 ) -> Result<u16, InstructionError> {
+    trace!("RES {:?}, {:?}", bit, target);
+
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -547,8 +549,6 @@ fn res(
         BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
 
-    info!("RES {:?},{:?}", bit, target);
-
     Ok(cycles)
 }
 
@@ -558,6 +558,8 @@ fn set(
     bit: SelectedBit,
     target: BitOpTarget,
 ) -> Result<u16, InstructionError> {
+    trace!("SET {:?}, {:?}", bit, target);
+
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
         BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
@@ -570,8 +572,6 @@ fn set(
         BitOpTarget::Register(register) => store_to_register(cpu, register, result),
         BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
     }
-
-    info!("SET {:?},{:?}", bit, target);
 
     Ok(cycles)
 }
