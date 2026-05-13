@@ -66,7 +66,7 @@ impl Ppu {
             OBP0_ADDRESS => self.renderer.obp0.into(),
             OBP1_ADDRESS => self.renderer.obp1.into(),
             _ => {
-                warn!("Unexpected PPU read from address: 0x{:04x}", address);
+                warn!("Cannot read from address: 0x{:04x}", address);
                 UNUSED_BYTE
             }
         }
@@ -101,7 +101,7 @@ impl Ppu {
             OBP1_ADDRESS => self.renderer.obp1 = value.into(),
             _ => {
                 warn!(
-                    "Unexpected PPU write to address: 0x{:04x} value: 0x{:x}",
+                    "Cannot write to address: 0x{:04x} value: 0x{:x}",
                     address, value
                 );
             }
