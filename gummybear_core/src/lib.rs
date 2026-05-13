@@ -38,6 +38,8 @@ const DMA_STEP_CYCLES: u16 = 4;
 const STOP_CYCLES: u16 = 4;
 const HALT_CYCLES: u16 = 4;
 
+const UNUSED_BYTE: u8 = 0xFF;
+
 pub struct Core {
     apu: Rc<RefCell<Apu>>,
     boot_rom: Rc<RefCell<BootRom>>,

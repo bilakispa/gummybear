@@ -12,6 +12,7 @@ use std::{cell::Cell, rc::Rc};
 
 use log::warn;
 
+use crate::UNUSED_BYTE;
 use frame_sequencer::FrameSequencer;
 use master_volume::MasterVolume;
 use sample_buffer::SampleBuffer;
@@ -20,8 +21,6 @@ use sound_status::SoundStatus;
 use square_channel::SquareChannel;
 
 pub const APU_CLOCK_SPEED: usize = 1_048_576; // 1.048576 MHz
-
-const UNUSED_BYTE: u8 = 0xFF;
 
 const CHANNEL_1_START_ADDRESS: usize = 0xFF10;
 const CHANNEL_1_END_ADDRESS: usize = 0xFF14;

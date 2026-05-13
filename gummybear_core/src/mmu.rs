@@ -13,6 +13,7 @@ use crate::ppu::{
     OBP1_ADDRESS, SCX_ADDRESS, SCY_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START,
 };
 use crate::timer::{Timer, DIV_ADDRESS, TAC_ADDRESS, TIMA_ADDRESS, TMA_ADDRESS};
+use crate::UNUSED_BYTE;
 
 const WRAM_START: usize = 0xC000;
 const WRAM_END: usize = 0xDFFF;
@@ -100,7 +101,7 @@ impl Mmu {
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
-                0
+                UNUSED_BYTE
             }
         }
     }
