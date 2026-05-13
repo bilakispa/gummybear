@@ -9,8 +9,7 @@ use crate::dma::{Dma, DMA_ADDRESS};
 use crate::interrupts::{Interrupts, INTERRUPT_ENABLE, INTERRUPT_FLAG};
 use crate::joypad::Joypad;
 use crate::ppu::{
-    Ppu, BGP_ADDRESS, LCDC_ADDRESS, LYC_ADDRESS, LY_ADDRESS, OAM_END, OAM_START, OBP0_ADDRESS,
-    OBP1_ADDRESS, SCX_ADDRESS, SCY_ADDRESS, STAT_ADDRESS, VRAM_END, VRAM_START,
+    Ppu, OAM_END, OAM_START, PPU_IO_END_ADDRESS, PPU_IO_START_ADDRESS, VRAM_END, VRAM_START,
 };
 use crate::timer::{Timer, DIV_ADDRESS, TAC_ADDRESS, TIMA_ADDRESS, TMA_ADDRESS};
 use crate::UNUSED_BYTE;
@@ -76,9 +75,9 @@ impl Mmu {
             }
             BANK0_START..=BANK0_END => self.cartridge.borrow().bank0[address - BANK0_START],
             BANKN_START..=BANKN_END => self.cartridge.borrow().bankn[address - BANKN_START],
-            VRAM_START..=VRAM_END => self.ppu.borrow().vram.read_byte(address - VRAM_START),
+            VRAM_START..=VRAM_END => self.ppu.borrow().read_vram(address),
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
-            OAM_START..=OAM_END => self.ppu.borrow().oam.read_byte(address - OAM_START),
+            OAM_START..=OAM_END => self.ppu.borrow().read_oam(address),
             JOYPAD_ADDRESS => self.joypad.borrow().read_byte(),
             DIV_ADDRESS => self.timer.borrow().div.read(),
             TIMA_ADDRESS => self.timer.borrow().counter.tima,
@@ -86,16 +85,8 @@ impl Mmu {
             TAC_ADDRESS => self.timer.borrow().tac.into(),
             INTERRUPT_FLAG => self.interrupts.borrow().flag,
             APU_START_ADDRESS..=APU_END_ADDRESS => self.apu.borrow().read_byte(address),
-            LCDC_ADDRESS => self.ppu.borrow().lcdc.into(),
-            STAT_ADDRESS => self.ppu.borrow().stat.into(),
-            SCY_ADDRESS => self.ppu.borrow().renderer.scy,
-            SCX_ADDRESS => self.ppu.borrow().renderer.scx,
-            LY_ADDRESS => self.ppu.borrow().ly,
-            LYC_ADDRESS => self.ppu.borrow().lyc,
             DMA_ADDRESS => self.dma.borrow().transfer_value,
-            BGP_ADDRESS => self.ppu.borrow().renderer.bgp.into(),
-            OBP0_ADDRESS => self.ppu.borrow().renderer.obp0.into(),
-            OBP1_ADDRESS => self.ppu.borrow().renderer.obp1.into(),
+            PPU_IO_START_ADDRESS..=PPU_IO_END_ADDRESS => self.ppu.borrow().read_io(address),
             BOOT_ROM_DISABLE_ADDRESS => 0xFF,
             HRAM_START..=HRAM_END => self.hram[address - HRAM_START],
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
@@ -106,30 +97,13 @@ impl Mmu {
         }
     }
 
-    pub fn read_word(&self, address: u16) -> u16 {
-        let low = self.read_byte(address);
-        let high = self.read_byte(address.wrapping_add(1));
-
-        u16::from_le_bytes([low, high])
-    }
-
     pub fn write_byte(&mut self, address: u16, value: u8) {
         let address = address as usize;
 
         match address {
-            VRAM_START..=VRAM_END => {
-                let rel_address = address - VRAM_START;
-
-                let mut ppu = self.ppu.borrow_mut();
-                ppu.vram.write_byte(rel_address, value);
-                ppu.renderer.tile_cache.invalidate_tile(rel_address);
-            }
+            VRAM_START..=VRAM_END => self.ppu.borrow_mut().write_vram(address, value),
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START] = value,
-            OAM_START..=OAM_END => {
-                let rel_address = address - OAM_START;
-
-                self.ppu.borrow_mut().oam.write_byte(rel_address, value);
-            }
+            OAM_START..=OAM_END => self.ppu.borrow_mut().write_oam(address, value),
             JOYPAD_ADDRESS => self.joypad.borrow_mut().write_byte(value),
             DIV_ADDRESS..=TAC_ADDRESS => {
                 let mut interrupts = self.interrupts.borrow_mut();
@@ -140,21 +114,10 @@ impl Mmu {
             }
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             APU_START_ADDRESS..=APU_END_ADDRESS => self.apu.borrow_mut().write_byte(address, value),
-            LCDC_ADDRESS => self.ppu.borrow_mut().lcdc = value.into(),
-            STAT_ADDRESS => self.ppu.borrow_mut().stat.write_byte(value),
-            SCY_ADDRESS => self.ppu.borrow_mut().renderer.scy = value,
-            SCX_ADDRESS => self.ppu.borrow_mut().renderer.scx = value,
-            LY_ADDRESS => {
-                warn!(
-                    "Cannot write to to read-only LY register at address: 0x{:04x} value: 0x{:x}",
-                    address, value
-                );
-            }
-            LYC_ADDRESS => self.ppu.borrow_mut().lyc = value,
             DMA_ADDRESS => self.dma.borrow_mut().start_transfer(value),
-            BGP_ADDRESS => self.ppu.borrow_mut().renderer.bgp = value.into(),
-            OBP0_ADDRESS => self.ppu.borrow_mut().renderer.obp0 = value.into(),
-            OBP1_ADDRESS => self.ppu.borrow_mut().renderer.obp1 = value.into(),
+            PPU_IO_START_ADDRESS..=PPU_IO_END_ADDRESS => {
+                self.ppu.borrow_mut().write_io(address, value)
+            }
             BOOT_ROM_DISABLE_ADDRESS => {
                 if value != 0 {
                     info!("Boot ROM disabled. Entry point reached.");
@@ -168,6 +131,13 @@ impl Mmu {
                 address, value
             ),
         }
+    }
+
+    pub fn read_word(&self, address: u16) -> u16 {
+        let low = self.read_byte(address);
+        let high = self.read_byte(address.wrapping_add(1));
+
+        u16::from_le_bytes([low, high])
     }
 
     pub fn write_word(&mut self, address: u16, value: u16) {
