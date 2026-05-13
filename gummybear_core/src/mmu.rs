@@ -116,7 +116,11 @@ impl Mmu {
             APU_START_ADDRESS..=APU_END_ADDRESS => self.apu.borrow_mut().write_byte(address, value),
             DMA_ADDRESS => self.dma.borrow_mut().start_transfer(value),
             PPU_IO_START_ADDRESS..=PPU_IO_END_ADDRESS => {
-                self.ppu.borrow_mut().write_io(address, value)
+                let mut interrupts = self.interrupts.borrow_mut();
+
+                self.ppu
+                    .borrow_mut()
+                    .write_io(address, value, &mut interrupts)
             }
             BOOT_ROM_DISABLE_ADDRESS => {
                 if value != 0 {

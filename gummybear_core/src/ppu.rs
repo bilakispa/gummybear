@@ -83,9 +83,16 @@ impl Ppu {
         self.oam.write_byte(address - OAM_START, value);
     }
 
-    pub fn write_io(&mut self, address: usize, value: u8) {
+    pub fn write_io(&mut self, address: usize, value: u8, interrupts: &mut Interrupts) {
         match address {
-            LCDC_ADDRESS => self.lcdc = value.into(),
+            LCDC_ADDRESS => {
+                let previous_lcdc = self.lcdc;
+                self.lcdc = value.into();
+
+                if previous_lcdc.lcd_enabled && !self.lcdc.lcd_enabled {
+                    self.reset(interrupts);
+                }
+            }
             STAT_ADDRESS => self.stat.write_byte(value),
             SCY_ADDRESS => self.renderer.scy = value,
             SCX_ADDRESS => self.renderer.scx = value,
@@ -95,7 +102,14 @@ impl Ppu {
                     value
                 );
             }
-            LYC_ADDRESS => self.lyc = value,
+            LYC_ADDRESS => {
+                self.lyc = value;
+
+                self.stat.update_coincidence(self.ly, self.lyc);
+                if self.stat.should_trigger_interrupt() {
+                    interrupts.request(InterruptSource::LCDStat);
+                }
+            }
             BGP_ADDRESS => self.renderer.bgp = value.into(),
             OBP0_ADDRESS => self.renderer.obp0 = value.into(),
             OBP1_ADDRESS => self.renderer.obp1 = value.into(),
@@ -132,6 +146,17 @@ impl Ppu {
             if !event_occurred {
                 break;
             }
+        }
+    }
+
+    fn reset(&mut self, interrupts: &mut Interrupts) {
+        self.clock = 0;
+        self.ly = 0;
+        self.stat.ppu_mode = PPUMode::HBlank;
+
+        self.stat.update_coincidence(self.ly, self.lyc);
+        if self.stat.should_trigger_interrupt() {
+            interrupts.request(InterruptSource::LCDStat);
         }
     }
 
