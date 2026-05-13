@@ -26,17 +26,17 @@ impl Default for Vram {
 }
 
 impl Vram {
-    pub fn read_byte(&self, rel_address: usize) -> u8 {
-        match rel_address {
-            0..TILE_DATA_SIZE => self.tile_data[rel_address],
-            _ => self.tile_maps[rel_address - TILE_DATA_SIZE],
+    pub fn read_byte(&self, offset: usize) -> u8 {
+        match offset {
+            0..TILE_DATA_SIZE => self.tile_data[offset],
+            _ => self.tile_maps[offset - TILE_DATA_SIZE],
         }
     }
 
-    pub fn write_byte(&mut self, rel_address: usize, value: u8) {
-        match rel_address {
-            0..TILE_DATA_SIZE => self.tile_data[rel_address] = value,
-            _ => self.tile_maps[rel_address - TILE_DATA_SIZE] = value,
+    pub fn write_byte(&mut self, offset: usize, value: u8) {
+        match offset {
+            0..TILE_DATA_SIZE => self.tile_data[offset] = value,
+            _ => self.tile_maps[offset - TILE_DATA_SIZE] = value,
         }
     }
 

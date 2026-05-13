@@ -16,12 +16,12 @@ impl Default for TileCache {
 }
 
 impl TileCache {
-    pub fn invalidate_tile(&mut self, rel_address: usize) {
-        if rel_address >= TILE_DATA_SIZE {
+    pub fn invalidate_tile(&mut self, offset: usize) {
+        if offset >= TILE_DATA_SIZE {
             return;
         }
 
-        let tile_index = rel_address / BYTES_PER_TILE;
+        let tile_index = offset / BYTES_PER_TILE;
         self.cache[tile_index].valid = false;
     }
 

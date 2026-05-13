@@ -22,7 +22,7 @@ impl Dma {
     }
 
     pub fn step(&mut self, mmu: &mut Mmu) {
-        if self.index > DMA_TRANSFER_CYCLES {
+        if self.index >= DMA_TRANSFER_CYCLES {
             self.active = false;
             return;
         }
