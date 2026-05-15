@@ -1,7 +1,10 @@
-pub mod interrupt_source;
+mod interrupt_queue;
+mod interrupt_source;
 
 use crate::{cpu::Cpu, mmu::Mmu, utils::push_to_stack};
-use interrupt_source::InterruptSource;
+
+pub use interrupt_queue::InterruptQueue;
+pub use interrupt_source::InterruptSource;
 
 pub const INTERRUPT_FLAG: usize = 0xFF0F;
 pub const INTERRUPT_ENABLE: usize = 0xFFFF;
@@ -19,9 +22,8 @@ impl Interrupts {
         self.pending() != 0
     }
 
-    pub fn request(&mut self, source: InterruptSource) {
-        let interrupt = 1 << source as u8;
-        self.flag |= interrupt;
+    pub fn request(&mut self, pending_interrupts: u8) {
+        self.flag |= pending_interrupts;
     }
 
     pub fn handle(&mut self, cpu: &mut Cpu, mmu: &mut Mmu) -> Option<u16> {

@@ -105,22 +105,12 @@ impl Mmu {
             WRAM_START..=WRAM_END => self.wram[address - WRAM_START] = value,
             OAM_START..=OAM_END => self.ppu.borrow_mut().write_oam(address, value),
             JOYPAD_ADDRESS => self.joypad.borrow_mut().write_byte(value),
-            DIV_ADDRESS..=TAC_ADDRESS => {
-                let mut interrupts = self.interrupts.borrow_mut();
-
-                self.timer
-                    .borrow_mut()
-                    .write_byte(address, value, &mut interrupts);
-            }
+            DIV_ADDRESS..=TAC_ADDRESS => self.timer.borrow_mut().write_byte(address, value),
             INTERRUPT_FLAG => self.interrupts.borrow_mut().flag = value,
             APU_START_ADDRESS..=APU_END_ADDRESS => self.apu.borrow_mut().write_byte(address, value),
             DMA_ADDRESS => self.dma.borrow_mut().start_transfer(value),
             PPU_IO_START_ADDRESS..=PPU_IO_END_ADDRESS => {
-                let mut interrupts = self.interrupts.borrow_mut();
-
-                self.ppu
-                    .borrow_mut()
-                    .write_io(address, value, &mut interrupts)
+                self.ppu.borrow_mut().write_io(address, value);
             }
             BOOT_ROM_DISABLE_ADDRESS => {
                 if value != 0 {

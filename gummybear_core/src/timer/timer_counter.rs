@@ -1,5 +1,3 @@
-use crate::interrupts::{interrupt_source::InterruptSource, Interrupts};
-
 #[derive(Default)]
 pub struct TimerCounter {
     pub tima: u8,
@@ -7,14 +5,11 @@ pub struct TimerCounter {
 }
 
 impl TimerCounter {
-    pub fn increment(&mut self, interrupts: &mut Interrupts) {
+    pub fn increment(&mut self) -> bool {
         let (new_tima, overflow) = self.tima.overflowing_add(1);
-        self.tima = new_tima;
 
-        if overflow {
-            interrupts.request(InterruptSource::Timer);
+        self.tima = if overflow { self.tma } else { new_tima };
 
-            self.tima = self.tma;
-        }
+        overflow
     }
 }
