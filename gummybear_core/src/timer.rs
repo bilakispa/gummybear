@@ -2,7 +2,7 @@ mod divider;
 mod timer_control;
 mod timer_counter;
 
-use crate::interrupts::Interrupts;
+use crate::interrupts::{InterruptQueue, InterruptSource};
 
 use divider::Divider;
 use timer_control::TimerControl;
@@ -18,10 +18,11 @@ pub struct Timer {
     pub div: Divider,
     pub counter: TimerCounter,
     pub tac: TimerControl,
+    pub interrupt_queue: InterruptQueue,
 }
 
 impl Timer {
-    pub fn step(&mut self, cpu_cycles: u16, interrupts: &mut Interrupts) {
+    pub fn step(&mut self, cpu_cycles: u16) {
         let div_mask = self.tac.clock_select.to_div_mask();
 
         let prev_clock_bit_high = self.div.is_clock_bit_high(div_mask);
@@ -31,11 +32,14 @@ impl Timer {
         let falling_edge_detected = prev_clock_bit_high && !curr_clock_bit_high;
 
         if self.tac.enabled && falling_edge_detected {
-            self.counter.increment(interrupts);
+            let overflow = self.counter.increment();
+            if overflow {
+                self.interrupt_queue.raise(InterruptSource::Timer);
+            }
         }
     }
 
-    pub fn write_byte(&mut self, address: usize, value: u8, interrupts: &mut Interrupts) {
+    pub fn write_byte(&mut self, address: usize, value: u8) {
         let div_mask = self.tac.clock_select.to_div_mask();
 
         let prev_clock_bit_high = self.div.is_clock_bit_high(div_mask);
@@ -54,7 +58,10 @@ impl Timer {
             let falling_edge_detected = prev_clock_bit_high && !curr_clock_bit_high;
 
             if self.tac.enabled && falling_edge_detected {
-                self.counter.increment(interrupts);
+                let overflow = self.counter.increment();
+                if overflow {
+                    self.interrupt_queue.raise(InterruptSource::Timer);
+                }
             }
         }
     }

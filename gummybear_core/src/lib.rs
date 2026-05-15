@@ -95,10 +95,7 @@ impl Core {
     }
 
     pub fn press_joypad_button(&mut self, button: JoypadButton) {
-        let mut interrupts = self.interrupts.borrow_mut();
-        self.joypad
-            .borrow_mut()
-            .press_button(button, &mut interrupts);
+        self.joypad.borrow_mut().press_button(button);
     }
 
     pub fn release_joypad_button(&mut self, button: JoypadButton) {
@@ -120,13 +117,22 @@ impl Core {
             let mut ppu = self.ppu.borrow_mut();
             let mut apu = self.apu.borrow_mut();
             let mut timer = self.timer.borrow_mut();
+            let mut joypad = self.joypad.borrow_mut();
 
-            ppu.step(cpu_cycles, &mut interrupts);
+            ppu.step(cpu_cycles);
             apu.step(cpu_cycles);
 
             if !self.cpu.stopped {
-                timer.step(cpu_cycles, &mut interrupts);
+                timer.step(cpu_cycles);
             }
+
+            let mut pending_interrupts: u8 = 0;
+
+            pending_interrupts |= ppu.interrupt_queue.flush();
+            pending_interrupts |= timer.interrupt_queue.flush();
+            pending_interrupts |= joypad.interrupt_queue.flush();
+
+            interrupts.request(pending_interrupts);
 
             cycles_this_frame += cpu_cycles as usize;
         }

@@ -1,6 +1,6 @@
 mod joypad_button;
 
-use crate::interrupts::{interrupt_source::InterruptSource, Interrupts};
+use crate::interrupts::{InterruptQueue, InterruptSource};
 
 pub use joypad_button::{ActionButton, DirectionalButton, JoypadButton};
 
@@ -14,6 +14,7 @@ const P1_BUTTON_STATE_MASK: u8 = 0x0F;
 const ALL_BUTTONS_RELEASED: u8 = 0xFF;
 
 pub struct Joypad {
+    pub interrupt_queue: InterruptQueue,
     p1: u8,
     directional_buttons: u8,
     action_buttons: u8,
@@ -22,6 +23,7 @@ pub struct Joypad {
 impl Default for Joypad {
     fn default() -> Self {
         Joypad {
+            interrupt_queue: InterruptQueue::default(),
             p1: ALL_BUTTONS_RELEASED,
             directional_buttons: ALL_BUTTONS_RELEASED,
             action_buttons: ALL_BUTTONS_RELEASED,
@@ -48,7 +50,7 @@ impl Joypad {
         self.p1 = (value & P1_SELECT_BITS_MASK) | P1_ALWAYS_SET_BITS;
     }
 
-    pub fn press_button(&mut self, button: JoypadButton, interrupts: &mut Interrupts) {
+    pub fn press_button(&mut self, button: JoypadButton) {
         let mut new_button_pressed = false;
 
         match button {
@@ -73,7 +75,7 @@ impl Joypad {
         }
 
         if new_button_pressed {
-            interrupts.request(InterruptSource::Joypad);
+            self.interrupt_queue.raise(InterruptSource::Joypad);
         }
     }
 

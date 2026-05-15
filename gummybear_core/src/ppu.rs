@@ -6,7 +6,7 @@ mod vram;
 
 use log::{trace, warn};
 
-use crate::interrupts::{interrupt_source::InterruptSource, Interrupts};
+use crate::interrupts::{InterruptQueue, InterruptSource};
 use crate::UNUSED_BYTE;
 use lcd_control::LCDControl;
 use lcd_status::{
@@ -35,6 +35,8 @@ const TOTAL_SCANLINES: u8 = 154;
 
 #[derive(Default)]
 pub struct Ppu {
+    pub renderer: Renderer,
+    pub interrupt_queue: InterruptQueue,
     clock: u16,
     vram: Vram,
     oam: Oam,
@@ -42,7 +44,6 @@ pub struct Ppu {
     stat: LCDStatus,
     ly: u8,
     lyc: u8,
-    pub renderer: Renderer,
 }
 
 impl Ppu {
@@ -83,14 +84,14 @@ impl Ppu {
         self.oam.write_byte(address - OAM_START, value);
     }
 
-    pub fn write_io(&mut self, address: usize, value: u8, interrupts: &mut Interrupts) {
+    pub fn write_io(&mut self, address: usize, value: u8) {
         match address {
             LCDC_ADDRESS => {
                 let previous_lcdc = self.lcdc;
                 self.lcdc = value.into();
 
                 if previous_lcdc.lcd_enabled && !self.lcdc.lcd_enabled {
-                    self.reset(interrupts);
+                    self.reset();
                 }
             }
             STAT_ADDRESS => self.stat.write_byte(value),
@@ -107,7 +108,7 @@ impl Ppu {
 
                 self.stat.update_coincidence(self.ly, self.lyc);
                 if self.stat.should_trigger_interrupt() {
-                    interrupts.request(InterruptSource::LCDStat);
+                    self.interrupt_queue.raise(InterruptSource::LCDStat);
                 }
             }
             BGP_ADDRESS => self.renderer.bgp = value.into(),
@@ -122,7 +123,7 @@ impl Ppu {
         }
     }
 
-    pub fn step(&mut self, cpu_cycles: u16, interrupts: &mut Interrupts) {
+    pub fn step(&mut self, cpu_cycles: u16) {
         if !self.lcdc.lcd_enabled {
             return;
         }
@@ -131,16 +132,10 @@ impl Ppu {
 
         while self.clock > 0 {
             let event_occurred = match self.stat.ppu_mode {
-                PPUMode::HBlank => {
-                    self.handle_event(HBLANK_CYCLES, |ppu| ppu.handle_h_blank(interrupts))
-                }
-                PPUMode::VBlank => {
-                    self.handle_event(VBLANK_CYCLES, |ppu| ppu.handle_v_blank(interrupts))
-                }
+                PPUMode::HBlank => self.handle_event(HBLANK_CYCLES, |ppu| ppu.handle_h_blank()),
+                PPUMode::VBlank => self.handle_event(VBLANK_CYCLES, |ppu| ppu.handle_v_blank()),
                 PPUMode::OAMSearch => self.handle_event(OAM_CYCLES, |ppu| ppu.handle_oam_search()),
-                PPUMode::Drawing => {
-                    self.handle_event(DRAWING_CYCLES, |ppu| ppu.handle_drawing(interrupts))
-                }
+                PPUMode::Drawing => self.handle_event(DRAWING_CYCLES, |ppu| ppu.handle_drawing()),
             };
 
             if !event_occurred {
@@ -149,14 +144,14 @@ impl Ppu {
         }
     }
 
-    fn reset(&mut self, interrupts: &mut Interrupts) {
+    fn reset(&mut self) {
         self.clock = 0;
         self.ly = 0;
         self.stat.ppu_mode = PPUMode::HBlank;
 
         self.stat.update_coincidence(self.ly, self.lyc);
         if self.stat.should_trigger_interrupt() {
-            interrupts.request(InterruptSource::LCDStat);
+            self.interrupt_queue.raise(InterruptSource::LCDStat);
         }
     }
 
@@ -170,24 +165,24 @@ impl Ppu {
         true
     }
 
-    fn handle_h_blank(&mut self, interrupts: &mut Interrupts) {
+    fn handle_h_blank(&mut self) {
         self.ly += 1;
         self.stat.update_coincidence(self.ly, self.lyc);
 
         if self.ly == SCREEN_HEIGHT as u8 {
             self.stat.ppu_mode = PPUMode::VBlank;
 
-            interrupts.request(InterruptSource::VBlank);
+            self.interrupt_queue.raise(InterruptSource::VBlank);
         } else {
             self.stat.ppu_mode = PPUMode::OAMSearch;
         }
 
         if self.stat.should_trigger_interrupt() {
-            interrupts.request(InterruptSource::LCDStat);
+            self.interrupt_queue.raise(InterruptSource::LCDStat);
         }
     }
 
-    fn handle_v_blank(&mut self, interrupts: &mut Interrupts) {
+    fn handle_v_blank(&mut self) {
         self.ly += 1;
         self.stat.update_coincidence(self.ly, self.lyc);
 
@@ -197,7 +192,7 @@ impl Ppu {
         }
 
         if self.stat.should_trigger_interrupt() {
-            interrupts.request(InterruptSource::LCDStat);
+            self.interrupt_queue.raise(InterruptSource::LCDStat);
         }
     }
 
@@ -205,13 +200,13 @@ impl Ppu {
         self.stat.ppu_mode = PPUMode::Drawing;
     }
 
-    fn handle_drawing(&mut self, interrupts: &mut Interrupts) {
+    fn handle_drawing(&mut self) {
         self.stat.update_coincidence(self.ly, self.lyc);
 
         self.stat.ppu_mode = PPUMode::HBlank;
 
         if self.stat.should_trigger_interrupt() {
-            interrupts.request(InterruptSource::LCDStat);
+            self.interrupt_queue.raise(InterruptSource::LCDStat);
         }
 
         self.renderer
