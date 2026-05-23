@@ -5,20 +5,25 @@ use crate::ppu::oam::{Oam, OBJECT_X_MIN_OFFSET, OBJECT_Y_MIN_OFFSET};
 use crate::ppu::{lcd_control::LCDControl, Vram};
 
 use palette::Palette;
-use tile_cache::TileCache;
+use tile_cache::{Tile, TileCache};
 
 pub use palette::COLOR_MASK;
-pub use tile_cache::cached_tile::TILE_SIZE;
+pub use tile_cache::TILE_SIZE;
 
 pub const SCREEN_WIDTH: usize = 160;
 pub const SCREEN_HEIGHT: usize = 144;
 
 pub type Framebuffer = [[u8; SCREEN_WIDTH]; SCREEN_HEIGHT];
 
+const WINDOW_X_OFFSET: u8 = 7;
+
 pub struct Renderer {
     pub framebuffer: Framebuffer,
     pub scy: u8,
     pub scx: u8,
+    pub wy: u8,
+    pub wx: u8,
+    pub window_line: u8,
     pub bgp: Palette,
     pub obp0: Palette,
     pub obp1: Palette,
@@ -30,7 +35,29 @@ impl Renderer {
         self.clear_scanline(ly);
 
         if lcdc.background_display {
-            self.render_background(ly, lcdc, vram);
+            let is_window_active = lcdc.window_enabled && ly >= self.wy;
+            let scx_end = if is_window_active {
+                std::cmp::min(
+                    self.wx.saturating_sub(WINDOW_X_OFFSET) as usize,
+                    SCREEN_WIDTH,
+                )
+            } else {
+                SCREEN_WIDTH
+            };
+
+            let lx = self.render_background(ly, scx_end, lcdc, vram);
+
+            if lx < SCREEN_WIDTH {
+                self.render_window(ly, lx, vram, lcdc);
+
+                self.window_line = self.window_line.wrapping_add(1);
+            }
+        } else {
+            let ly = ly as usize;
+            let blank_color = self.bgp.apply_color(0);
+            for lx in 0..SCREEN_WIDTH {
+                self.framebuffer[ly][lx] = blank_color;
+            }
         }
 
         if lcdc.obj_enabled {
@@ -45,21 +72,52 @@ impl Renderer {
         }
     }
 
-    fn render_background(&mut self, ly: u8, lcdc: &mut LCDControl, vram: &Vram) {
+    fn render_background(
+        &mut self,
+        ly: u8,
+        scx_end: usize,
+        lcdc: &mut LCDControl,
+        vram: &Vram,
+    ) -> usize {
         let ly = ly as usize;
         let tilemap_index = lcdc.background_tilemap as u8;
         let use_signed_index = lcdc.tile_data_select.is_signed_address();
 
         let (tile_row, tile_y) = Self::tile_location_and_offset(ly, self.scy);
+
         let mut lx = 0;
-        while lx < SCREEN_WIDTH {
+        while lx < scx_end {
             let (tile_col, tile_x) = Self::tile_location_and_offset(lx, self.scx);
 
             let cached_tile =
                 self.get_cached_tile(vram, tilemap_index, tile_row, tile_col, use_signed_index);
             let cached_tile_row = cached_tile[tile_y];
 
-            let pixels_drawn = self.draw_tile_span(&cached_tile_row, tile_x, lx, ly);
+            let pixels_drawn = self.draw_tile_span(&cached_tile_row, tile_x, lx, ly, scx_end);
+
+            lx += pixels_drawn;
+        }
+
+        lx
+    }
+
+    fn render_window(&mut self, ly: u8, mut lx: usize, vram: &Vram, lcdc: &mut LCDControl) {
+        let ly = ly as usize;
+        let tilemap_index = lcdc.window_tilemap as u8;
+        let use_signed_index = lcdc.tile_data_select.is_signed_address();
+
+        let (tile_row, tile_y) = Self::tile_location_and_offset(self.window_line as usize, 0);
+        let wx_start = self.wx.saturating_sub(WINDOW_X_OFFSET) as usize;
+
+        while lx < SCREEN_WIDTH {
+            let wx_offset = lx.saturating_sub(wx_start);
+            let (tile_col, tile_x) = Self::tile_location_and_offset(wx_offset, 0);
+
+            let cached_tile =
+                self.get_cached_tile(vram, tilemap_index, tile_row, tile_col, use_signed_index);
+            let cached_tile_row = cached_tile[tile_y];
+
+            let pixels_drawn = self.draw_tile_span(&cached_tile_row, tile_x, lx, ly, SCREEN_WIDTH);
 
             lx += pixels_drawn;
         }
@@ -141,9 +199,10 @@ impl Renderer {
         tile_x_start: usize,
         lx: usize,
         ly: usize,
+        lx_end: usize,
     ) -> usize {
         let pixels_left_in_tile = TILE_SIZE - tile_x_start;
-        let drawn_pixels = std::cmp::min(pixels_left_in_tile, SCREEN_WIDTH - lx);
+        let drawn_pixels = std::cmp::min(pixels_left_in_tile, lx_end - lx);
 
         for i in 0..drawn_pixels {
             let pixel = cached_tile_row[tile_x_start + i];
@@ -170,6 +229,9 @@ impl Default for Renderer {
             framebuffer: [[0; SCREEN_WIDTH]; SCREEN_HEIGHT],
             scy: 0,
             scx: 0,
+            wy: 0,
+            wx: 0,
+            window_line: 0,
             bgp: Palette::new(0b11111100),
             obp0: Palette::new(0b11111111),
             obp1: Palette::new(0b11111111),

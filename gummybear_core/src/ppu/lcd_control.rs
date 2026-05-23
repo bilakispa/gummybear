@@ -13,8 +13,8 @@ pub struct LCDControl {
     pub obj_size: OBJSize,
     pub background_tilemap: Tilemap,
     pub tile_data_select: TileDataSelect,
-    window_enabled: bool,
-    window_tilemap: Tilemap,
+    pub window_enabled: bool,
+    pub window_tilemap: Tilemap,
     pub lcd_enabled: bool,
 }
 
