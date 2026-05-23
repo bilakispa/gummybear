@@ -51,18 +51,17 @@ impl Renderer {
         let use_signed_index = lcdc.tile_data_select.is_signed_address();
 
         let (tile_row, tile_y) = Self::tile_location_and_offset(ly, self.scy);
-        for lx in 0..SCREEN_WIDTH {
+        let mut lx = 0;
+        while lx < SCREEN_WIDTH {
             let (tile_col, tile_x) = Self::tile_location_and_offset(lx, self.scx);
 
-            let tile_index =
-                vram.get_tile_index_from_map(tilemap_index, tile_row, tile_col, use_signed_index);
+            let cached_tile =
+                self.get_cached_tile(vram, tilemap_index, tile_row, tile_col, use_signed_index);
+            let cached_tile_row = cached_tile[tile_y];
 
-            let cached_tile = self.tile_cache.get_or_cache_tile(vram, tile_index as usize);
-            let pixel = cached_tile[tile_y][tile_x];
+            let pixels_drawn = self.draw_tile_span(&cached_tile_row, tile_x, lx, ly);
 
-            let color_index = self.bgp.apply_color(pixel);
-
-            self.framebuffer[ly][lx] = color_index;
+            lx += pixels_drawn;
         }
     }
 
@@ -121,6 +120,38 @@ impl Renderer {
                 self.framebuffer[pixel_y][pixel_x] = color_index;
             }
         }
+    }
+
+    fn get_cached_tile(
+        &mut self,
+        vram: &Vram,
+        tilemap_index: u8,
+        tile_row: usize,
+        tile_col: usize,
+        use_signed_index: bool,
+    ) -> &Tile {
+        let tile_index =
+            vram.get_tile_index_from_map(tilemap_index, tile_row, tile_col, use_signed_index);
+        self.tile_cache.get_or_cache_tile(vram, tile_index as usize)
+    }
+
+    fn draw_tile_span(
+        &mut self,
+        cached_tile_row: &[u8; TILE_SIZE],
+        tile_x_start: usize,
+        lx: usize,
+        ly: usize,
+    ) -> usize {
+        let pixels_left_in_tile = TILE_SIZE - tile_x_start;
+        let drawn_pixels = std::cmp::min(pixels_left_in_tile, SCREEN_WIDTH - lx);
+
+        for i in 0..drawn_pixels {
+            let pixel = cached_tile_row[tile_x_start + i];
+            let color_index = self.bgp.apply_color(pixel);
+            self.framebuffer[ly][lx + i] = color_index;
+        }
+
+        drawn_pixels
     }
 
     fn tile_location_and_offset(position: usize, scroll: u8) -> (usize, usize) {
