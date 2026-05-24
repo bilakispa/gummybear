@@ -1,7 +1,9 @@
 pub mod cached_tile;
 
 use crate::ppu::vram::{Vram, BYTES_PER_TILE, TILE_COUNT, TILE_DATA_SIZE};
-use cached_tile::{CachedTile, Tile, TILE_SIZE};
+use cached_tile::CachedTile;
+
+pub use cached_tile::{Tile, TILE_SIZE};
 
 pub struct TileCache {
     cache: [CachedTile; TILE_COUNT],

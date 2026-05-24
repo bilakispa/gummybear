@@ -55,6 +55,7 @@ impl Display {
     pub fn render_frame(
         &mut self,
         framebuffer: &[[u8; SCREEN_WIDTH]; SCREEN_HEIGHT],
+        lcd_enabled: bool,
     ) -> Result<(), String> {
         let mut texture = self
             .texture_creator
@@ -66,14 +67,24 @@ impl Display {
             .map_err(|e| e.to_string())?;
 
         texture.with_lock(None, |buffer, pitch| {
-            for (y, row) in framebuffer.iter().enumerate() {
-                let row_offset = y * pitch;
+            if lcd_enabled {
+                for (y, row) in framebuffer.iter().enumerate() {
+                    let row_offset = y * pitch;
+                    for (x, &color_index) in row.iter().enumerate() {
+                        let rgb = self.screen_palette.rgb(color_index);
+                        let offset = row_offset + x * BYTES_PER_PIXEL;
 
-                for (x, &color_index) in row.iter().enumerate() {
-                    let rgb = self.screen_palette.rgb(color_index);
-                    let offset = row_offset + x * BYTES_PER_PIXEL;
-
-                    buffer[offset..offset + 3].copy_from_slice(&rgb);
+                        buffer[offset..offset + BYTES_PER_PIXEL].copy_from_slice(&rgb);
+                    }
+                }
+            } else {
+                let off_color = self.screen_palette.off_color;
+                for y in 0..SCREEN_HEIGHT {
+                    let row_offset = y * pitch;
+                    for x in 0..SCREEN_WIDTH {
+                        let offset = row_offset + x * BYTES_PER_PIXEL;
+                        buffer[offset..offset + BYTES_PER_PIXEL].copy_from_slice(&off_color);
+                    }
                 }
             }
         })?;

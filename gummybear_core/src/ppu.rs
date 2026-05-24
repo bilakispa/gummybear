@@ -27,6 +27,8 @@ const LYC_ADDRESS: usize = 0xFF45;
 const BGP_ADDRESS: usize = 0xFF47;
 const OBP0_ADDRESS: usize = 0xFF48;
 const OBP1_ADDRESS: usize = 0xFF49;
+const WY_ADDRESS: usize = 0xFF4A;
+const WX_ADDRESS: usize = 0xFF4B;
 
 pub const PPU_IO_START_ADDRESS: usize = LCDC_ADDRESS;
 pub const PPU_IO_END_ADDRESS: usize = 0xFF4B; // TODO: move that to constant
@@ -37,10 +39,10 @@ const TOTAL_SCANLINES: u8 = 154;
 pub struct Ppu {
     pub renderer: Renderer,
     pub interrupt_queue: InterruptQueue,
+    pub lcdc: LCDControl,
     clock: u16,
     vram: Vram,
     oam: Oam,
-    lcdc: LCDControl,
     stat: LCDStatus,
     ly: u8,
     lyc: u8,
@@ -66,6 +68,8 @@ impl Ppu {
             BGP_ADDRESS => self.renderer.bgp.into(),
             OBP0_ADDRESS => self.renderer.obp0.into(),
             OBP1_ADDRESS => self.renderer.obp1.into(),
+            WY_ADDRESS => self.renderer.wy,
+            WX_ADDRESS => self.renderer.wx,
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
                 UNUSED_BYTE
@@ -114,6 +118,8 @@ impl Ppu {
             BGP_ADDRESS => self.renderer.bgp = value.into(),
             OBP0_ADDRESS => self.renderer.obp0 = value.into(),
             OBP1_ADDRESS => self.renderer.obp1 = value.into(),
+            WY_ADDRESS => self.renderer.wy = value,
+            WX_ADDRESS => self.renderer.wx = value,
             _ => {
                 warn!(
                     "Cannot write to address: 0x{:04x} value: 0x{:x}",
@@ -188,6 +194,7 @@ impl Ppu {
 
         if self.ly >= TOTAL_SCANLINES {
             self.ly = 0;
+            self.renderer.window_line = 0;
             self.stat.ppu_mode = PPUMode::OAMSearch;
         }
 

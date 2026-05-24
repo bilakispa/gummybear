@@ -41,15 +41,27 @@ impl Oam {
     }
 
     pub fn visible_entries(&self, obj_size: OBJSize, ly: u8) -> Vec<OamEntry> {
-        let mut visible_entries: Vec<OamEntry> = self
+        let mut visible_entries: Vec<(usize, OamEntry)> = self
             .entries
             .into_iter()
-            .filter(|entry| entry.is_visible(obj_size, ly))
+            .enumerate()
+            .filter(|(_, entry)| entry.is_visible(obj_size, ly))
             .take(MAX_ENTRIES_PER_SCANLINE)
             .collect();
 
-        visible_entries.sort_by_key(|entry| entry.x);
+        visible_entries.sort_by(|(index_a, entry_a), (index_b, entry_b)| {
+            let x_cmp = entry_a.x.cmp(&entry_b.x);
+
+            if x_cmp != std::cmp::Ordering::Equal {
+                return x_cmp;
+            }
+
+            index_a.cmp(index_b)
+        });
 
         visible_entries
+            .into_iter()
+            .map(|(_, entry)| entry)
+            .collect()
     }
 }

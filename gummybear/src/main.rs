@@ -69,7 +69,7 @@ fn run(
 
         let (framebuffer, audio_samples) = core.run_frame();
 
-        display.render_frame(&framebuffer)?;
+        display.render_frame(&framebuffer, core.is_lcd_enabled())?;
         audio.play_samples(audio_samples)?;
 
         while audio.should_wait() {
