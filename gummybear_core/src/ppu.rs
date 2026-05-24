@@ -39,10 +39,10 @@ const TOTAL_SCANLINES: u8 = 154;
 pub struct Ppu {
     pub renderer: Renderer,
     pub interrupt_queue: InterruptQueue,
+    pub lcdc: LCDControl,
     clock: u16,
     vram: Vram,
     oam: Oam,
-    lcdc: LCDControl,
     stat: LCDStatus,
     ly: u8,
     lyc: u8,

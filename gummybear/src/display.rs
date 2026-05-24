@@ -55,6 +55,7 @@ impl Display {
     pub fn render_frame(
         &mut self,
         framebuffer: &[[u8; SCREEN_WIDTH]; SCREEN_HEIGHT],
+        lcd_enabled: bool,
     ) -> Result<(), String> {
         let mut texture = self
             .texture_creator
@@ -70,7 +71,11 @@ impl Display {
                 let row_offset = y * pitch;
 
                 for (x, &color_index) in row.iter().enumerate() {
-                    let rgb = self.screen_palette.rgb(color_index);
+                    let rgb = if lcd_enabled {
+                        self.screen_palette.rgb(color_index)
+                    } else {
+                        self.screen_palette.off_color
+                    };
                     let offset = row_offset + x * BYTES_PER_PIXEL;
 
                     buffer[offset..offset + 3].copy_from_slice(&rgb);

@@ -102,6 +102,10 @@ impl Core {
         self.joypad.borrow_mut().release_button(button);
     }
 
+    pub fn is_lcd_enabled(&self) -> bool {
+        self.ppu.borrow().lcdc.lcd_enabled
+    }
+
     pub fn run_frame(&mut self) -> (Framebuffer, Vec<f32>) {
         let mut cycles_this_frame = 0;
 
