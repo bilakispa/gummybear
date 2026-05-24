@@ -126,6 +126,7 @@ impl Renderer {
     fn render_objects(&mut self, ly: u8, lcdc: &mut LCDControl, vram: &Vram, oam: &Oam) {
         let pixel_y = ly as usize;
 
+        let mut pixel_occupied = [false; SCREEN_WIDTH];
         let visible_objects = oam.visible_entries(lcdc.obj_size, ly);
         for object in visible_objects.iter() {
             let attributes = object.attributes;
@@ -144,14 +145,18 @@ impl Renderer {
             };
 
             let row_data = tile[row_index as usize];
-            for col_in_tile in 0..TILE_SIZE {
-                let pixel_x = (object.x.wrapping_sub(OBJECT_X_MIN_OFFSET) as usize) + col_in_tile;
+            let obj_x_start = (object.x as i16) - (OBJECT_X_MIN_OFFSET as i16);
 
-                if pixel_x >= SCREEN_WIDTH {
+            for col_in_tile in 0..TILE_SIZE {
+                let pixel_x_signed = obj_x_start + col_in_tile as i16;
+
+                if pixel_x_signed < 0 || pixel_x_signed >= SCREEN_WIDTH as i16 {
                     continue;
                 }
 
-                if attributes.bg_priority && self.framebuffer[pixel_y][pixel_x] != 0 {
+                let pixel_x = pixel_x_signed as usize;
+
+                if pixel_occupied[pixel_x] {
                     continue;
                 }
 
@@ -164,7 +169,14 @@ impl Renderer {
                 let pixel_color = row_data[col_index];
 
                 if pixel_color == 0 {
-                    continue; // Transparent pixel
+                    continue;
+                }
+
+                let blank_color = self.bgp.apply_color(0);
+                let current_bg_color = self.framebuffer[pixel_y][pixel_x];
+                if attributes.bg_priority && current_bg_color != blank_color {
+                    pixel_occupied[pixel_x] = true;
+                    continue;
                 }
 
                 let palette = if attributes.dmg_palette {
@@ -174,8 +186,9 @@ impl Renderer {
                 };
 
                 let color_index = palette.apply_color(pixel_color);
-
                 self.framebuffer[pixel_y][pixel_x] = color_index;
+
+                pixel_occupied[pixel_x] = true;
             }
         }
     }
