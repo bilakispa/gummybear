@@ -2,6 +2,7 @@ use std::ops::{Deref, DerefMut};
 
 const SQUARE_MAX_LENGTH: u16 = 64;
 const WAVE_MAX_LENGTH: u16 = 256;
+const NOISE_MAX_LENGTH: u16 = 64;
 
 pub struct LengthCounter {
     pub timer_mask: u8,
@@ -70,3 +71,7 @@ impl_length_counter_wrapper!(SquareLength, SQUARE_MAX_LENGTH);
 pub struct WaveLength(LengthCounter);
 
 impl_length_counter_wrapper!(WaveLength, WAVE_MAX_LENGTH);
+
+pub struct NoiseLength(LengthCounter);
+
+impl_length_counter_wrapper!(NoiseLength, NOISE_MAX_LENGTH);
