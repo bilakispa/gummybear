@@ -35,8 +35,12 @@ const NR50_ADDRESS: usize = 0xFF24;
 const NR51_ADDRESS: usize = 0xFF25;
 const NR52_ADDRESS: usize = 0xFF26;
 
+const WAVE_RAM_START_ADDRESS: usize = 0xFF30;
+const WAVE_RAM_END_ADDRESS: usize = 0xFF3F;
+const WAVE_RAM_SIZE: usize = WAVE_RAM_END_ADDRESS - WAVE_RAM_START_ADDRESS + 1;
+
 pub const APU_START_ADDRESS: usize = CHANNEL_1_START_ADDRESS;
-pub const APU_END_ADDRESS: usize = 0xFF3F;
+pub const APU_END_ADDRESS: usize = WAVE_RAM_END_ADDRESS;
 
 const CHANNEL_COUNT: usize = 4;
 const OUTPUT_GAIN: f32 = 1.0 / CHANNEL_COUNT as f32;
@@ -104,6 +108,10 @@ impl Apu {
                 let offset = address - CHANNEL_3_START_ADDRESS;
                 self.channel_3.read_byte(offset)
             }
+            WAVE_RAM_START_ADDRESS..=WAVE_RAM_END_ADDRESS => {
+                let offset = address - WAVE_RAM_START_ADDRESS;
+                self.channel_3.read_wave_ram(offset)
+            }
             NR50_ADDRESS => self.master_volume.into(),
             NR51_ADDRESS => self.sound_panning.into(),
             NR52_ADDRESS => self.sound_status.read_byte(),
@@ -131,6 +139,10 @@ impl Apu {
             CHANNEL_3_START_ADDRESS..=CHANNEL_3_END_ADDRESS => {
                 let offset = address - CHANNEL_3_START_ADDRESS;
                 self.channel_3.write_byte(offset, value);
+            }
+            WAVE_RAM_START_ADDRESS..=WAVE_RAM_END_ADDRESS => {
+                let offset = address - WAVE_RAM_START_ADDRESS;
+                self.channel_3.write_wave_ram(offset, value);
             }
             NR50_ADDRESS => self.master_volume = value.into(),
             NR51_ADDRESS => self.sound_panning = value.into(),

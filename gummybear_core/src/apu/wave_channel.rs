@@ -1,5 +1,6 @@
 mod volume_control;
 mod wave_pattern;
+mod wave_ram;
 
 use std::{cell::Cell, rc::Rc};
 
@@ -10,6 +11,7 @@ use super::period_control::PeriodControl;
 use super::MAX_VOLUME;
 use volume_control::VolumeControl;
 use wave_pattern::WavePattern;
+use wave_ram::WaveRam;
 
 const NRX0_OFFSET: usize = 0;
 const NRX1_OFFSET: usize = 1;
@@ -25,6 +27,7 @@ pub struct WaveChannel {
     pub enabled: Rc<Cell<bool>>,
     dac_enabled: bool,
     wave_pattern: WavePattern,
+    wave_ram: WaveRam,
     length_counter: WaveLength,
     period_control: PeriodControl,
     volume_control: VolumeControl,
@@ -97,11 +100,27 @@ impl WaveChannel {
             return 0.0;
         }
 
-        let raw_sample = 0; // TODO: Add WaveRam
+        let raw_sample = self.wave_ram.sample(self.wave_pattern.sample_index());
 
         let output_sample = self.volume_control.apply_volume(raw_sample);
 
         output_sample as f32 / (MAX_VOLUME as f32)
+    }
+
+    pub fn read_wave_ram(&self, offset: usize) -> u8 {
+        if self.enabled.get() {
+            return UNUSED_BYTE;
+        }
+
+        self.wave_ram.read_byte(offset)
+    }
+
+    pub fn write_wave_ram(&mut self, offset: usize, value: u8) {
+        if self.enabled.get() {
+            return;
+        }
+
+        self.wave_ram.write_byte(offset, value);
     }
 
     fn trigger(&mut self) {
