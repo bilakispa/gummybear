@@ -7,6 +7,7 @@ mod sound_panning;
 mod sound_status;
 mod square_channel;
 mod volume_envelope;
+mod wave_channel;
 
 use std::{cell::Cell, rc::Rc};
 
@@ -19,6 +20,7 @@ use sample_buffer::SampleBuffer;
 use sound_panning::SoundPanning;
 use sound_status::SoundStatus;
 use square_channel::SquareChannel;
+use wave_channel::WaveChannel;
 
 pub const APU_CLOCK_SPEED: usize = 1_048_576; // 1.048576 MHz
 
@@ -26,6 +28,8 @@ const CHANNEL_1_START_ADDRESS: usize = 0xFF10;
 const CHANNEL_1_END_ADDRESS: usize = 0xFF14;
 const CHANNEL_2_START_ADDRESS: usize = 0xFF15;
 const CHANNEL_2_END_ADDRESS: usize = 0xFF19;
+const CHANNEL_3_START_ADDRESS: usize = 0xFF1A;
+const CHANNEL_3_END_ADDRESS: usize = 0xFF1E;
 
 const NR50_ADDRESS: usize = 0xFF24;
 const NR51_ADDRESS: usize = 0xFF25;
@@ -37,6 +41,8 @@ pub const APU_END_ADDRESS: usize = 0xFF3F;
 const CHANNEL_COUNT: usize = 4;
 const OUTPUT_GAIN: f32 = 1.0 / CHANNEL_COUNT as f32;
 
+pub const MAX_VOLUME: u8 = 15;
+
 pub const SAMPLE_BUFFER_SIZE: u16 = 1024;
 pub const SAMPLE_RATE: i32 = 44100;
 
@@ -47,6 +53,7 @@ pub struct Apu {
 
     channel_1: SquareChannel,
     channel_2: SquareChannel,
+    channel_3: WaveChannel,
 
     master_volume: MasterVolume,
     sound_panning: SoundPanning,
@@ -57,10 +64,11 @@ impl Default for Apu {
     fn default() -> Self {
         let channel_1 = SquareChannel::default().with_sweep();
         let channel_2 = SquareChannel::default();
+        let channel_3 = WaveChannel::default();
 
         let channel_1_enabled = Rc::clone(&channel_1.enabled);
-        let channel_2_enabled: Rc<Cell<bool>> = Rc::clone(&channel_2.enabled);
-        let channel_3_enabled: Rc<Cell<bool>> = Default::default();
+        let channel_2_enabled = Rc::clone(&channel_2.enabled);
+        let channel_3_enabled = Rc::clone(&channel_3.enabled);
         let channel_4_enabled: Rc<Cell<bool>> = Default::default();
 
         Self {
@@ -68,12 +76,13 @@ impl Default for Apu {
             frame_sequencer: FrameSequencer::default(),
             channel_1,
             channel_2,
+            channel_3,
             master_volume: MasterVolume::default(),
             sound_panning: SoundPanning::default(),
             sound_status: SoundStatus::new(
                 channel_1_enabled,
                 channel_2_enabled,
-                Rc::clone(&channel_3_enabled),
+                channel_3_enabled,
                 Rc::clone(&channel_4_enabled),
             ),
         }
@@ -90,6 +99,10 @@ impl Apu {
             CHANNEL_2_START_ADDRESS..=CHANNEL_2_END_ADDRESS => {
                 let offset = address - CHANNEL_2_START_ADDRESS;
                 self.channel_2.read_byte(offset)
+            }
+            CHANNEL_3_START_ADDRESS..=CHANNEL_3_END_ADDRESS => {
+                let offset = address - CHANNEL_3_START_ADDRESS;
+                self.channel_3.read_byte(offset)
             }
             NR50_ADDRESS => self.master_volume.into(),
             NR51_ADDRESS => self.sound_panning.into(),
@@ -114,6 +127,10 @@ impl Apu {
             CHANNEL_2_START_ADDRESS..=CHANNEL_2_END_ADDRESS => {
                 let offset = address - CHANNEL_2_START_ADDRESS;
                 self.channel_2.write_byte(offset, value);
+            }
+            CHANNEL_3_START_ADDRESS..=CHANNEL_3_END_ADDRESS => {
+                let offset = address - CHANNEL_3_START_ADDRESS;
+                self.channel_3.write_byte(offset, value);
             }
             NR50_ADDRESS => self.master_volume = value.into(),
             NR51_ADDRESS => self.sound_panning = value.into(),
@@ -141,6 +158,7 @@ impl Apu {
             if sequencer_events.length_tick {
                 self.channel_1.clock_length();
                 self.channel_2.clock_length();
+                self.channel_3.clock_length();
             }
 
             if sequencer_events.sweep_tick {
@@ -155,6 +173,7 @@ impl Apu {
 
         self.channel_1.step(cpu_cycles);
         self.channel_2.step(cpu_cycles);
+        self.channel_3.step(cpu_cycles);
 
         self.sample_buffer.step(cpu_cycles);
         for _ in 0..self.sample_buffer.flush_queue() {
@@ -167,7 +186,7 @@ impl Apu {
         let channel_outputs = [
             self.channel_1.get_amplitude(),
             self.channel_2.get_amplitude(),
-            0.0,
+            self.channel_3.get_amplitude(),
             0.0,
         ];
 
@@ -197,6 +216,7 @@ impl Apu {
 
         self.channel_1 = SquareChannel::default().with_sweep();
         self.channel_2 = SquareChannel::default();
+        self.channel_3 = WaveChannel::default();
 
         self.sample_buffer.clear();
     }

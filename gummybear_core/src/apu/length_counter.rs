@@ -1,5 +1,8 @@
 use std::ops::{Deref, DerefMut};
 
+const SQUARE_MAX_LENGTH: u16 = 64;
+const WAVE_MAX_LENGTH: u16 = 256;
+
 pub struct LengthCounter {
     pub timer_mask: u8,
     max_length: u16,
@@ -36,23 +39,34 @@ impl LengthCounter {
     }
 }
 
+macro_rules! impl_length_counter_wrapper {
+    ($type:ident, $max_length:expr) => {
+        impl Default for $type {
+            fn default() -> Self {
+                Self(LengthCounter::new($max_length))
+            }
+        }
+
+        impl Deref for $type {
+            type Target = LengthCounter;
+
+            fn deref(&self) -> &Self::Target {
+                &self.0
+            }
+        }
+
+        impl DerefMut for $type {
+            fn deref_mut(&mut self) -> &mut Self::Target {
+                &mut self.0
+            }
+        }
+    };
+}
+
 pub struct SquareLength(LengthCounter);
-impl Default for SquareLength {
-    fn default() -> Self {
-        Self(LengthCounter::new(64))
-    }
-}
 
-impl Deref for SquareLength {
-    type Target = LengthCounter;
+impl_length_counter_wrapper!(SquareLength, SQUARE_MAX_LENGTH);
 
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
+pub struct WaveLength(LengthCounter);
 
-impl DerefMut for SquareLength {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
-}
+impl_length_counter_wrapper!(WaveLength, WAVE_MAX_LENGTH);

@@ -1,0 +1,118 @@
+mod volume_control;
+mod wave_pattern;
+
+use std::{cell::Cell, rc::Rc};
+
+use crate::UNUSED_BYTE;
+
+use super::length_counter::WaveLength;
+use super::period_control::PeriodControl;
+use super::MAX_VOLUME;
+use volume_control::VolumeControl;
+use wave_pattern::WavePattern;
+
+const NRX0_OFFSET: usize = 0;
+const NRX1_OFFSET: usize = 1;
+const NRX2_OFFSET: usize = 2;
+const NRX3_OFFSET: usize = 3;
+const NRX4_OFFSET: usize = 4;
+
+const DAC_ENABLED_MASK: u8 = 0x80;
+const NR30_REST_UNUSED: u8 = UNUSED_BYTE & !DAC_ENABLED_MASK;
+
+#[derive(Default)]
+pub struct WaveChannel {
+    pub enabled: Rc<Cell<bool>>,
+    dac_enabled: bool,
+    wave_pattern: WavePattern,
+    length_counter: WaveLength,
+    period_control: PeriodControl,
+    volume_control: VolumeControl,
+}
+
+impl WaveChannel {
+    pub fn read_byte(&self, offset: usize) -> u8 {
+        match offset {
+            NRX0_OFFSET => {
+                let dac_enabled_bit = if self.dac_enabled {
+                    DAC_ENABLED_MASK
+                } else {
+                    0
+                };
+
+                dac_enabled_bit | NR30_REST_UNUSED
+            }
+            NRX1_OFFSET => UNUSED_BYTE,
+            NRX2_OFFSET => self.volume_control.read_byte(),
+            NRX3_OFFSET => UNUSED_BYTE,
+            NRX4_OFFSET => self.period_control.read_high(),
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn write_byte(&mut self, offset: usize, value: u8) {
+        match offset {
+            NRX0_OFFSET => {
+                self.dac_enabled = (value & DAC_ENABLED_MASK) != 0;
+
+                if !self.dac_enabled {
+                    self.enabled.set(false);
+                }
+            }
+            NRX1_OFFSET => self.length_counter.write_byte(value),
+            NRX2_OFFSET => self.volume_control.write_byte(value),
+            NRX3_OFFSET => self.period_control.write_low(value),
+            NRX4_OFFSET => {
+                self.period_control.write_high(value);
+
+                if self.period_control.triggered {
+                    self.trigger();
+                }
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn step(&mut self, cpu_cycles: u16) {
+        if !self.enabled.get() {
+            return;
+        }
+
+        self.wave_pattern
+            .step(self.period_control.period.into(), cpu_cycles);
+    }
+
+    pub fn clock_length(&mut self) {
+        if self.period_control.length_enabled {
+            self.length_counter.tick();
+
+            if self.length_counter.is_expired() {
+                self.enabled.set(false);
+            }
+        }
+    }
+
+    pub fn get_amplitude(&self) -> f32 {
+        if !self.enabled.get() || !self.dac_enabled {
+            return 0.0;
+        }
+
+        let raw_sample = 0; // TODO: Add WaveRam
+
+        let output_sample = self.volume_control.apply_volume(raw_sample);
+
+        output_sample as f32 / (MAX_VOLUME as f32)
+    }
+
+    fn trigger(&mut self) {
+        if self.dac_enabled {
+            self.enabled.set(true);
+        }
+
+        self.wave_pattern.reset(self.period_control.period.into());
+
+        if self.length_counter.is_expired() {
+            self.length_counter.reset();
+        }
+    }
+}
