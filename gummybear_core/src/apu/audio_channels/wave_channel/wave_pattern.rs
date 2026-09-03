@@ -1,4 +1,4 @@
-use crate::apu::period_control::MAX_PERIOD_VALUE;
+use super::super::period_control::MAX_PERIOD_VALUE;
 use crate::apu::APU_CLOCK_SPEED;
 use crate::cpu::CPU_CLOCK_SPEED;
 

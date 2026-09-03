@@ -1,7 +1,7 @@
 mod envelope_direction;
 mod envelope_settings;
 
-use super::MAX_VOLUME;
+use crate::apu::MAX_VOLUME;
 use envelope_direction::EnvelopeDirection;
 use envelope_settings::EnvelopeSettings;
 

@@ -12,10 +12,11 @@ use super::volume_envelope::VolumeEnvelope;
 use lfsr::Lfsr;
 use noise_frequency::NoiseFrequency;
 
-const NRX0_OFFSET: usize = 0;
+const NRX0_OFFSET: usize = 0; // UNUSED
 const NRX1_OFFSET: usize = 1;
 const NRX2_OFFSET: usize = 2;
 const NRX3_OFFSET: usize = 3;
+const NRX4_OFFSET: usize = 4;
 
 #[derive(Default)]
 pub struct NoiseChannel {
@@ -31,25 +32,27 @@ impl NoiseChannel {
     pub fn read_byte(&self, offset: usize) -> u8 {
         match offset {
             NRX0_OFFSET => UNUSED_BYTE,
-            NRX1_OFFSET => self.volume_envelope.read_byte(),
-            NRX2_OFFSET => self.noise_frequency.read_byte(),
-            NRX3_OFFSET => self.period_control.read_high(),
+            NRX1_OFFSET => UNUSED_BYTE,
+            NRX2_OFFSET => self.volume_envelope.read_byte(),
+            NRX3_OFFSET => self.noise_frequency.read_byte(),
+            NRX4_OFFSET => self.period_control.read_high(),
             _ => unreachable!(),
         }
     }
 
     pub fn write_byte(&mut self, offset: usize, value: u8) {
         match offset {
-            NRX0_OFFSET => self.length_counter.write_byte(value),
-            NRX1_OFFSET => {
+            NRX0_OFFSET => {}
+            NRX1_OFFSET => self.length_counter.write_byte(value),
+            NRX2_OFFSET => {
                 self.volume_envelope.write_byte(value);
 
                 if !self.volume_envelope.is_dac_enabled() {
                     self.enabled.set(false);
                 }
             }
-            NRX2_OFFSET => self.noise_frequency.write_byte(value),
-            NRX3_OFFSET => {
+            NRX3_OFFSET => self.noise_frequency.write_byte(value),
+            NRX4_OFFSET => {
                 self.period_control.write_high(value);
 
                 if self.period_control.triggered {
@@ -86,12 +89,8 @@ impl NoiseChannel {
         self.volume_envelope.tick();
     }
 
-    pub fn get_amplitude(&self) -> f32 {
-        if !self.enabled.get() {
-            return 0.0;
-        }
-
-        if !self.lfsr.is_output_active() {
+    pub fn amplitude(&self) -> f32 {
+        if !self.enabled.get() || !self.lfsr.is_output_active() {
             return 0.0;
         }
 

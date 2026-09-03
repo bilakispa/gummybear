@@ -8,7 +8,7 @@ use crate::UNUSED_BYTE;
 
 use super::length_counter::WaveLength;
 use super::period_control::PeriodControl;
-use super::MAX_VOLUME;
+use crate::apu::MAX_VOLUME;
 use volume_control::VolumeControl;
 use wave_pattern::WavePattern;
 use wave_ram::WaveRam;
@@ -95,7 +95,7 @@ impl WaveChannel {
         }
     }
 
-    pub fn get_amplitude(&self) -> f32 {
+    pub fn amplitude(&self) -> f32 {
         if !self.enabled.get() || !self.dac_enabled {
             return 0.0;
         }

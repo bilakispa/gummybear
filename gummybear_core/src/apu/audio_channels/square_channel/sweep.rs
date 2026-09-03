@@ -3,7 +3,7 @@ mod sweep_settings;
 
 use sweep_settings::SweepSettings;
 
-use crate::apu::period_control::MAX_PERIOD_VALUE;
+use super::super::period_control::MAX_PERIOD_VALUE;
 
 #[derive(Default)]
 pub struct Sweep {
