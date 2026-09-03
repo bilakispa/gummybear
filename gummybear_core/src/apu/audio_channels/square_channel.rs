@@ -114,11 +114,7 @@ impl SquareChannel {
     }
 
     pub fn amplitude(&self) -> f32 {
-        if !self.enabled.get() {
-            return 0.0;
-        }
-
-        if self.square_wave.sample() == 0.0 {
+        if !self.enabled.get() || !self.square_wave.is_output_active() {
             return 0.0;
         }
 

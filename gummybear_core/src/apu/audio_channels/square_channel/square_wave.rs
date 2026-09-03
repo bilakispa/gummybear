@@ -47,8 +47,8 @@ impl SquareWave {
         self.timer = self.get_timer_reload(period);
     }
 
-    pub fn sample(&self) -> f32 {
-        self.duty.get_value() as f32
+    pub fn is_output_active(&self) -> bool {
+        self.duty.get_value() != 0
     }
 
     fn get_timer_reload(&self, period: u16) -> u16 {

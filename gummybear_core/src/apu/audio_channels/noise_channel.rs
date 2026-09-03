@@ -90,11 +90,7 @@ impl NoiseChannel {
     }
 
     pub fn amplitude(&self) -> f32 {
-        if !self.enabled.get() {
-            return 0.0;
-        }
-
-        if !self.lfsr.is_output_active() {
+        if !self.enabled.get() || !self.lfsr.is_output_active() {
             return 0.0;
         }
 
