@@ -113,7 +113,7 @@ impl SquareChannel {
         self.volume_envelope.tick();
     }
 
-    pub fn get_amplitude(&self) -> f32 {
+    pub fn amplitude(&self) -> f32 {
         if !self.enabled.get() {
             return 0.0;
         }

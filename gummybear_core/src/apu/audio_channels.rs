@@ -129,10 +129,10 @@ impl AudioChannels {
 
     pub fn amplitudes(&self) -> [f32; 4] {
         [
-            self.channel_1.get_amplitude(),
-            self.channel_2.get_amplitude(),
-            self.channel_3.get_amplitude(),
-            self.channel_4.get_amplitude(),
+            self.channel_1.amplitude(),
+            self.channel_2.amplitude(),
+            self.channel_3.amplitude(),
+            self.channel_4.amplitude(),
         ]
     }
 

@@ -95,7 +95,7 @@ impl WaveChannel {
         }
     }
 
-    pub fn get_amplitude(&self) -> f32 {
+    pub fn amplitude(&self) -> f32 {
         if !self.enabled.get() || !self.dac_enabled {
             return 0.0;
         }
