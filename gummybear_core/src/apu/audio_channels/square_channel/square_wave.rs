@@ -1,20 +1,29 @@
-use crate::apu::period_control::MAX_PERIOD_VALUE;
+mod duty;
+
+use super::super::period_control::MAX_PERIOD_VALUE;
 use crate::apu::APU_CLOCK_SPEED;
 use crate::cpu::CPU_CLOCK_SPEED;
+use duty::Duty;
 
-const WAVE_CLOCK_DIVIDER: u16 = ((CPU_CLOCK_SPEED / APU_CLOCK_SPEED) / 2) as u16;
-const TOTAL_SAMPLES: usize = 32;
+const APU_CLOCK_DIVIDER: u16 = (CPU_CLOCK_SPEED / APU_CLOCK_SPEED) as u16;
 
 #[derive(Default)]
-pub struct WavePattern {
-    sample_index: usize,
+pub struct SquareWave {
+    duty: Duty,
     timer: u16,
 }
 
-impl WavePattern {
+impl SquareWave {
+    pub fn read_byte(&self) -> u8 {
+        self.duty.into()
+    }
+
+    pub fn write_byte(&mut self, value: u8) {
+        self.duty = value.into();
+    }
+
     pub fn step(&mut self, period: u16, cpu_cycles: u16) {
         let reload_value = self.get_timer_reload(period);
-
         if reload_value == 0 {
             return;
         }
@@ -24,7 +33,7 @@ impl WavePattern {
             if cycles >= self.timer {
                 cycles -= self.timer;
 
-                self.sample_index = (self.sample_index + 1) % TOTAL_SAMPLES;
+                self.duty.next_step();
                 self.timer = reload_value;
             } else {
                 self.timer -= cycles;
@@ -36,14 +45,13 @@ impl WavePattern {
 
     pub fn reset(&mut self, period: u16) {
         self.timer = self.get_timer_reload(period);
-        self.sample_index = 0;
     }
 
-    pub fn sample_index(&self) -> usize {
-        self.sample_index
+    pub fn sample(&self) -> f32 {
+        self.duty.get_value() as f32
     }
 
     fn get_timer_reload(&self, period: u16) -> u16 {
-        (MAX_PERIOD_VALUE - period) * WAVE_CLOCK_DIVIDER
+        (MAX_PERIOD_VALUE - period) * APU_CLOCK_DIVIDER
     }
 }
