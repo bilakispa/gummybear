@@ -1,3 +1,4 @@
+mod hram;
 mod wram;
 
 use std::{cell::RefCell, rc::Rc};
@@ -15,14 +16,11 @@ use crate::ppu::{
 };
 use crate::timer::{Timer, DIV_ADDRESS, TAC_ADDRESS, TIMA_ADDRESS, TMA_ADDRESS};
 use crate::UNUSED_BYTE;
+use hram::{Hram, HRAM_END, HRAM_START};
 use wram::{Wram, ECHO_RAM_END, ECHO_RAM_START, WRAM_END, WRAM_START};
 
 const JOYPAD_ADDRESS: usize = 0xFF00;
 const BOOT_ROM_DISABLE_ADDRESS: usize = 0xFF50;
-
-const HRAM_START: usize = 0xFF80;
-const HRAM_END: usize = 0xFFFE;
-const HRAM_SIZE: usize = HRAM_END - HRAM_START + 1;
 
 pub struct Mmu {
     boot_rom_enabled: bool,
@@ -35,7 +33,7 @@ pub struct Mmu {
     ppu: Rc<RefCell<Ppu>>,
     timer: Rc<RefCell<Timer>>,
     wram: Wram,
-    hram: [u8; HRAM_SIZE],
+    hram: Hram,
 }
 
 impl Mmu {
@@ -61,7 +59,7 @@ impl Mmu {
             ppu,
             timer,
             wram: Wram::default(),
-            hram: [0; HRAM_SIZE],
+            hram: Hram::default(),
         }
     }
 
@@ -87,7 +85,7 @@ impl Mmu {
             DMA_ADDRESS => self.dma.borrow().transfer_value,
             PPU_IO_START_ADDRESS..=PPU_IO_END_ADDRESS => self.ppu.borrow().read_io(address),
             BOOT_ROM_DISABLE_ADDRESS => 0xFF,
-            HRAM_START..=HRAM_END => self.hram[address - HRAM_START],
+            HRAM_START..=HRAM_END => self.hram.read_byte(address),
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
@@ -119,7 +117,7 @@ impl Mmu {
                     self.boot_rom_enabled = false;
                 }
             }
-            HRAM_START..=HRAM_END => self.hram[address - HRAM_START] = value,
+            HRAM_START..=HRAM_END => self.hram.write_byte(address, value),
             INTERRUPT_ENABLE => self.interrupts.borrow_mut().enable = value,
             _ => warn!(
                 "Cannot write to address: 0x{:04x} value: 0x{:x}",
