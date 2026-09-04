@@ -4,17 +4,19 @@ mod wram;
 use log::{info, warn};
 use std::{cell::RefCell, rc::Rc};
 
-use crate::apu::{Apu, APU_END_ADDRESS, APU_START_ADDRESS};
-use crate::boot_rom::{BootRom, BOOT_ROM_END, BOOT_ROM_START};
-use crate::cartridge::{Cartridge, BANK0_END, BANK0_START, BANKN_END, BANKN_START};
-use crate::dma::{Dma, DMA_ADDRESS};
-use crate::interrupts::{Interrupts, INTERRUPT_ENABLE, INTERRUPT_FLAG};
-use crate::joypad::Joypad;
-use crate::ppu::{
-    Ppu, OAM_END, OAM_START, PPU_IO_END_ADDRESS, PPU_IO_START_ADDRESS, VRAM_END, VRAM_START,
+use crate::{
+    apu::{Apu, APU_END_ADDRESS, APU_START_ADDRESS},
+    boot_rom::{BootRom, BOOT_ROM_END, BOOT_ROM_START},
+    cartridge::{Cartridge, BANK0_END, BANK0_START, BANKN_END, BANKN_START},
+    dma::{Dma, DMA_ADDRESS},
+    interrupts::{Interrupts, INTERRUPT_ENABLE, INTERRUPT_FLAG},
+    joypad::Joypad,
+    ppu::{
+        Ppu, OAM_END, OAM_START, PPU_IO_END_ADDRESS, PPU_IO_START_ADDRESS, VRAM_END, VRAM_START,
+    },
+    timer::{Timer, DIV_ADDRESS, TAC_ADDRESS, TIMA_ADDRESS, TMA_ADDRESS},
+    UNUSED_BYTE,
 };
-use crate::timer::{Timer, DIV_ADDRESS, TAC_ADDRESS, TIMA_ADDRESS, TMA_ADDRESS};
-use crate::UNUSED_BYTE;
 use hram::{Hram, HRAM_END, HRAM_START};
 use wram::{Wram, ECHO_RAM_END, ECHO_RAM_START, WRAM_END, WRAM_START};
 

@@ -1,5 +1,4 @@
-use crate::mmu::Mmu;
-use crate::ppu::OAM_START;
+use crate::{mmu::Mmu, ppu::OAM_START};
 
 const DMA_TRANSFER_CYCLES: u8 = 160;
 

@@ -1,11 +1,10 @@
 use log::trace;
 
-use crate::{cpu::Cpu, instructions::helpers::store_to_register, mmu::Mmu};
-
 use super::{
     helpers::{get_indirect_address, load_from_register, Indirect, Register},
     InstructionError,
 };
+use crate::{cpu::Cpu, instructions::helpers::store_to_register, mmu::Mmu};
 
 pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
     match opcode {

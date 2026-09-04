@@ -4,11 +4,8 @@ mod wave_ram;
 
 use std::{cell::Cell, rc::Rc};
 
-use crate::UNUSED_BYTE;
-
-use super::length_counter::WaveLength;
-use super::period_control::PeriodControl;
-use crate::apu::MAX_VOLUME;
+use super::{length_counter::WaveLength, period_control::PeriodControl};
+use crate::{apu::MAX_VOLUME, UNUSED_BYTE};
 use volume_control::VolumeControl;
 use wave_pattern::WavePattern;
 use wave_ram::WaveRam;

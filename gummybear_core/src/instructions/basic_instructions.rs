@@ -1,17 +1,16 @@
 use log::trace;
 
-use crate::{
-    cpu::Cpu,
-    mmu::Mmu,
-    utils::{pop_from_stack, push_to_stack},
-};
-
 use super::{
     helpers::{
         get_indirect_address, load_from_register, load_from_word_register, read_byte_from_pc,
         read_word_from_pc, store_to_register, store_to_word_register, Indirect, Register, WordReg,
     },
     InstructionError,
+};
+use crate::{
+    cpu::Cpu,
+    mmu::Mmu,
+    utils::{pop_from_stack, push_to_stack},
 };
 
 pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {

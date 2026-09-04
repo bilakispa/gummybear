@@ -8,17 +8,15 @@ mod sound_status;
 use log::warn;
 
 use crate::UNUSED_BYTE;
-
-use audio_channels::AudioChannels;
+use audio_channels::{
+    AudioChannels, CHANNEL_1_START_ADDRESS, CHANNEL_4_END_ADDRESS, WAVE_RAM_END_ADDRESS,
+    WAVE_RAM_START_ADDRESS,
+};
 use frame_sequencer::FrameSequencer;
 use master_volume::MasterVolume;
 use sample_buffer::SampleBuffer;
 use sound_panning::SoundPanning;
 use sound_status::SoundStatus;
-
-use audio_channels::{
-    CHANNEL_1_START_ADDRESS, CHANNEL_4_END_ADDRESS, WAVE_RAM_END_ADDRESS, WAVE_RAM_START_ADDRESS,
-};
 
 pub const APU_CLOCK_SPEED: usize = 1_048_576; // 1.048576 MHz
 

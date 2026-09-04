@@ -6,8 +6,10 @@ mod vram;
 
 use log::{trace, warn};
 
-use crate::interrupts::{InterruptQueue, InterruptSource};
-use crate::UNUSED_BYTE;
+use crate::{
+    interrupts::{InterruptQueue, InterruptSource},
+    UNUSED_BYTE,
+};
 use lcd_control::LCDControl;
 use lcd_status::{
     ppu_mode::{PPUMode, DRAWING_CYCLES, HBLANK_CYCLES, OAM_CYCLES, VBLANK_CYCLES},

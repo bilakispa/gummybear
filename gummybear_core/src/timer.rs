@@ -3,7 +3,6 @@ mod timer_control;
 mod timer_counter;
 
 use crate::interrupts::{InterruptQueue, InterruptSource};
-
 use divider::Divider;
 use timer_control::TimerControl;
 use timer_counter::TimerCounter;
