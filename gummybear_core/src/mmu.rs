@@ -1,3 +1,5 @@
+mod wram;
+
 use std::{cell::RefCell, rc::Rc};
 
 use log::{info, warn};
@@ -13,10 +15,7 @@ use crate::ppu::{
 };
 use crate::timer::{Timer, DIV_ADDRESS, TAC_ADDRESS, TIMA_ADDRESS, TMA_ADDRESS};
 use crate::UNUSED_BYTE;
-
-const WRAM_START: usize = 0xC000;
-const WRAM_END: usize = 0xDFFF;
-const WRAM_SIZE: usize = WRAM_END - WRAM_START + 1;
+use wram::{Wram, ECHO_RAM_END, ECHO_RAM_START, WRAM_END, WRAM_START};
 
 const JOYPAD_ADDRESS: usize = 0xFF00;
 const BOOT_ROM_DISABLE_ADDRESS: usize = 0xFF50;
@@ -35,7 +34,7 @@ pub struct Mmu {
     joypad: Rc<RefCell<Joypad>>,
     ppu: Rc<RefCell<Ppu>>,
     timer: Rc<RefCell<Timer>>,
-    wram: [u8; WRAM_SIZE],
+    wram: Wram,
     hram: [u8; HRAM_SIZE],
 }
 
@@ -61,7 +60,7 @@ impl Mmu {
             joypad,
             ppu,
             timer,
-            wram: [0; WRAM_SIZE],
+            wram: Wram::default(),
             hram: [0; HRAM_SIZE],
         }
     }
@@ -76,7 +75,7 @@ impl Mmu {
             BANK0_START..=BANK0_END => self.cartridge.borrow().bank0[address - BANK0_START],
             BANKN_START..=BANKN_END => self.cartridge.borrow().bankn[address - BANKN_START],
             VRAM_START..=VRAM_END => self.ppu.borrow().read_vram(address),
-            WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
+            WRAM_START..=WRAM_END | ECHO_RAM_START..=ECHO_RAM_END => self.wram.read_byte(address),
             OAM_START..=OAM_END => self.ppu.borrow().read_oam(address),
             JOYPAD_ADDRESS => self.joypad.borrow().read_byte(),
             DIV_ADDRESS => self.timer.borrow().div.read(),
@@ -102,7 +101,9 @@ impl Mmu {
 
         match address {
             VRAM_START..=VRAM_END => self.ppu.borrow_mut().write_vram(address, value),
-            WRAM_START..=WRAM_END => self.wram[address - WRAM_START] = value,
+            WRAM_START..=WRAM_END | ECHO_RAM_START..=ECHO_RAM_END => {
+                self.wram.write_byte(address, value)
+            }
             OAM_START..=OAM_END => self.ppu.borrow_mut().write_oam(address, value),
             JOYPAD_ADDRESS => self.joypad.borrow_mut().write_byte(value),
             DIV_ADDRESS..=TAC_ADDRESS => self.timer.borrow_mut().write_byte(address, value),
