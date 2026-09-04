@@ -1,9 +1,8 @@
 mod hram;
 mod wram;
 
-use std::{cell::RefCell, rc::Rc};
-
 use log::{info, warn};
+use std::{cell::RefCell, rc::Rc};
 
 use crate::apu::{Apu, APU_END_ADDRESS, APU_START_ADDRESS};
 use crate::boot_rom::{BootRom, BOOT_ROM_END, BOOT_ROM_START};
