@@ -1,3 +1,6 @@
+mod hram;
+mod wram;
+
 use std::{cell::RefCell, rc::Rc};
 
 use log::{info, warn};
@@ -13,17 +16,11 @@ use crate::ppu::{
 };
 use crate::timer::{Timer, DIV_ADDRESS, TAC_ADDRESS, TIMA_ADDRESS, TMA_ADDRESS};
 use crate::UNUSED_BYTE;
-
-const WRAM_START: usize = 0xC000;
-const WRAM_END: usize = 0xDFFF;
-const WRAM_SIZE: usize = WRAM_END - WRAM_START + 1;
+use hram::{Hram, HRAM_END, HRAM_START};
+use wram::{Wram, ECHO_RAM_END, ECHO_RAM_START, WRAM_END, WRAM_START};
 
 const JOYPAD_ADDRESS: usize = 0xFF00;
 const BOOT_ROM_DISABLE_ADDRESS: usize = 0xFF50;
-
-const HRAM_START: usize = 0xFF80;
-const HRAM_END: usize = 0xFFFE;
-const HRAM_SIZE: usize = HRAM_END - HRAM_START + 1;
 
 pub struct Mmu {
     boot_rom_enabled: bool,
@@ -35,8 +32,8 @@ pub struct Mmu {
     joypad: Rc<RefCell<Joypad>>,
     ppu: Rc<RefCell<Ppu>>,
     timer: Rc<RefCell<Timer>>,
-    wram: [u8; WRAM_SIZE],
-    hram: [u8; HRAM_SIZE],
+    wram: Wram,
+    hram: Hram,
 }
 
 impl Mmu {
@@ -61,8 +58,8 @@ impl Mmu {
             joypad,
             ppu,
             timer,
-            wram: [0; WRAM_SIZE],
-            hram: [0; HRAM_SIZE],
+            wram: Wram::default(),
+            hram: Hram::default(),
         }
     }
 
@@ -76,7 +73,7 @@ impl Mmu {
             BANK0_START..=BANK0_END => self.cartridge.borrow().bank0[address - BANK0_START],
             BANKN_START..=BANKN_END => self.cartridge.borrow().bankn[address - BANKN_START],
             VRAM_START..=VRAM_END => self.ppu.borrow().read_vram(address),
-            WRAM_START..=WRAM_END => self.wram[address - WRAM_START],
+            WRAM_START..=WRAM_END | ECHO_RAM_START..=ECHO_RAM_END => self.wram.read_byte(address),
             OAM_START..=OAM_END => self.ppu.borrow().read_oam(address),
             JOYPAD_ADDRESS => self.joypad.borrow().read_byte(),
             DIV_ADDRESS => self.timer.borrow().div.read(),
@@ -88,7 +85,7 @@ impl Mmu {
             DMA_ADDRESS => self.dma.borrow().transfer_value,
             PPU_IO_START_ADDRESS..=PPU_IO_END_ADDRESS => self.ppu.borrow().read_io(address),
             BOOT_ROM_DISABLE_ADDRESS => 0xFF,
-            HRAM_START..=HRAM_END => self.hram[address - HRAM_START],
+            HRAM_START..=HRAM_END => self.hram.read_byte(address),
             INTERRUPT_ENABLE => self.interrupts.borrow().enable,
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
@@ -102,7 +99,9 @@ impl Mmu {
 
         match address {
             VRAM_START..=VRAM_END => self.ppu.borrow_mut().write_vram(address, value),
-            WRAM_START..=WRAM_END => self.wram[address - WRAM_START] = value,
+            WRAM_START..=WRAM_END | ECHO_RAM_START..=ECHO_RAM_END => {
+                self.wram.write_byte(address, value)
+            }
             OAM_START..=OAM_END => self.ppu.borrow_mut().write_oam(address, value),
             JOYPAD_ADDRESS => self.joypad.borrow_mut().write_byte(value),
             DIV_ADDRESS..=TAC_ADDRESS => self.timer.borrow_mut().write_byte(address, value),
@@ -118,7 +117,7 @@ impl Mmu {
                     self.boot_rom_enabled = false;
                 }
             }
-            HRAM_START..=HRAM_END => self.hram[address - HRAM_START] = value,
+            HRAM_START..=HRAM_END => self.hram.write_byte(address, value),
             INTERRUPT_ENABLE => self.interrupts.borrow_mut().enable = value,
             _ => warn!(
                 "Cannot write to address: 0x{:04x} value: 0x{:x}",
