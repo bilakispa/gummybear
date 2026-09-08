@@ -26,6 +26,7 @@ const SCY_ADDR: usize = 0xFF42;
 const SCX_ADDR: usize = 0xFF43;
 const LY_ADDR: usize = 0xFF44;
 const LYC_ADDR: usize = 0xFF45;
+// 0xFF46 is DMA_ADDR at Dma
 const BGP_ADDR: usize = 0xFF47;
 const OBP0_ADDR: usize = 0xFF48;
 const OBP1_ADDR: usize = 0xFF49;
@@ -51,15 +52,34 @@ pub struct Ppu {
 }
 
 impl Ppu {
-    pub fn read_vram(&self, address: usize) -> u8 {
-        self.vram.read_byte(address - VRAM_ADDR_START)
+    pub fn read_byte(&self, address: usize) -> u8 {
+        match address {
+            VRAM_ADDR_START..=VRAM_ADDR_END => self.vram.read_byte(address),
+            OAM_ADDR_START..=OAM_ADDR_END => self.oam.read_byte(address),
+            PPU_IO_ADDR_START..=PPU_IO_ADDR_END => self.read_io(address),
+            _ => {
+                warn!("Cannot read from address: 0x{:04x}", address);
+                UNUSED_BYTE
+            }
+        }
     }
 
-    pub fn read_oam(&self, address: usize) -> u8 {
-        self.oam.read_byte(address - OAM_ADDR_START)
+    pub fn write_byte(&mut self, address: usize, value: u8) {
+        match address {
+            VRAM_ADDR_START..=VRAM_ADDR_END => {
+                self.vram.write_byte(address, value);
+                self.renderer.tile_cache.invalidate_tile(address);
+            }
+            OAM_ADDR_START..=OAM_ADDR_END => self.oam.write_byte(address, value),
+            PPU_IO_ADDR_START..=PPU_IO_ADDR_END => self.write_io(address, value),
+            _ => warn!(
+                "Cannot write to address: 0x{:04x} value: 0x{:x}",
+                address, value
+            ),
+        }
     }
 
-    pub fn read_io(&self, address: usize) -> u8 {
+    fn read_io(&self, address: usize) -> u8 {
         match address {
             LCDC_ADDR => self.lcdc.into(),
             STAT_ADDR => self.stat.into(),
@@ -79,18 +99,7 @@ impl Ppu {
         }
     }
 
-    pub fn write_vram(&mut self, address: usize, value: u8) {
-        let offset = address - VRAM_ADDR_START;
-
-        self.vram.write_byte(offset, value);
-        self.renderer.tile_cache.invalidate_tile(offset);
-    }
-
-    pub fn write_oam(&mut self, address: usize, value: u8) {
-        self.oam.write_byte(address - OAM_ADDR_START, value);
-    }
-
-    pub fn write_io(&mut self, address: usize, value: u8) {
+    fn write_io(&mut self, address: usize, value: u8) {
         match address {
             LCDC_ADDR => {
                 let previous_lcdc = self.lcdc;

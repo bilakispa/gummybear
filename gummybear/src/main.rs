@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         e
     })?;
 
-    let mut core = Core::new();
+    let mut core = Core::default();
 
     core.load_boot_rom(boot_rom);
     core.load_cartridge(cartridge_rom);

@@ -26,17 +26,21 @@ impl Default for Vram {
 }
 
 impl Vram {
-    pub fn read_byte(&self, offset: usize) -> u8 {
-        match offset {
-            0..TILE_DATA_SIZE => self.tile_data[offset],
-            _ => self.tile_maps[offset - TILE_DATA_SIZE],
+    pub fn read_byte(&self, address: usize) -> u8 {
+        let addr = self.normalize(address);
+
+        match addr {
+            0..TILE_DATA_SIZE => self.tile_data[addr],
+            _ => self.tile_maps[addr - TILE_DATA_SIZE],
         }
     }
 
-    pub fn write_byte(&mut self, offset: usize, value: u8) {
-        match offset {
-            0..TILE_DATA_SIZE => self.tile_data[offset] = value,
-            _ => self.tile_maps[offset - TILE_DATA_SIZE] = value,
+    pub fn write_byte(&mut self, address: usize, value: u8) {
+        let addr = self.normalize(address);
+
+        match addr {
+            0..TILE_DATA_SIZE => self.tile_data[addr] = value,
+            _ => self.tile_maps[addr - TILE_DATA_SIZE] = value,
         }
     }
 
@@ -65,5 +69,10 @@ impl Vram {
         };
 
         tile_index as u16
+    }
+
+    #[inline]
+    fn normalize(&self, address: usize) -> usize {
+        address - VRAM_ADDR_START
     }
 }

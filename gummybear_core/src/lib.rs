@@ -52,8 +52,8 @@ pub struct Core {
     mmu: Mmu,
 }
 
-impl Core {
-    pub fn new() -> Self {
+impl Default for Core {
+    fn default() -> Self {
         let apu = Rc::new(RefCell::new(Apu::default()));
         let boot_rom = Rc::new(RefCell::new(BootRom::default()));
         let cartridge = Rc::new(RefCell::new(Cartridge::default()));
@@ -78,7 +78,9 @@ impl Core {
             ),
         }
     }
+}
 
+impl Core {
     pub fn load_boot_rom(&mut self, data: Vec<u8>) {
         match self.boot_rom.borrow_mut().load(&data) {
             Ok(_) => info!("Boot ROM loaded"),
@@ -192,11 +194,5 @@ impl Core {
         self.interrupts
             .borrow_mut()
             .handle(&mut self.cpu, &mut self.mmu)
-    }
-}
-
-impl Default for Core {
-    fn default() -> Self {
-        Self::new()
     }
 }
