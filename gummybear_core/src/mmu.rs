@@ -21,6 +21,9 @@ use crate::{
 use hram::{Hram, HRAM_ADDR_END, HRAM_ADDR_START};
 use wram::{Wram, ECHO_RAM_ADDR_END, ECHO_RAM_ADDR_START, WRAM_ADDR_END, WRAM_ADDR_START};
 
+const PROHIBITED_OAM_ADDR_START: usize = 0xFEA0;
+const PROHIBITED_OAM_ADDR_END: usize = 0xFEFF;
+
 pub struct Mmu {
     apu: Rc<RefCell<Apu>>,
     boot_rom: Rc<RefCell<BootRom>>,
@@ -80,6 +83,13 @@ impl Mmu {
             WRAM_ADDR_START..=WRAM_ADDR_END | ECHO_RAM_ADDR_START..=ECHO_RAM_ADDR_END => {
                 self.wram.read_byte(address)
             }
+            PROHIBITED_OAM_ADDR_START..=PROHIBITED_OAM_ADDR_END => {
+                if self.dma.borrow().active {
+                    UNUSED_BYTE
+                } else {
+                    0x00
+                }
+            }
             JOYPAD_ADDR => self.joypad.borrow().read_byte(),
             TIMER_ADDR_START..=TIMER_ADDR_END => self.timer.borrow().read_byte(address),
             INTERRUPT_FLAG_ADDR | INTERRUPT_ENABLE_ADDR => {
@@ -107,6 +117,9 @@ impl Mmu {
             }
             WRAM_ADDR_START..=WRAM_ADDR_END | ECHO_RAM_ADDR_START..=ECHO_RAM_ADDR_END => {
                 self.wram.write_byte(address, value)
+            }
+            PROHIBITED_OAM_ADDR_START..=PROHIBITED_OAM_ADDR_END => {
+                // Ignore writes
             }
             JOYPAD_ADDR => self.joypad.borrow_mut().write_byte(value),
             TIMER_ADDR_START..=TIMER_ADDR_END => self.timer.borrow_mut().write_byte(address, value),
