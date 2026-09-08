@@ -2,15 +2,23 @@ mod divider;
 mod timer_control;
 mod timer_counter;
 
-use crate::interrupts::{InterruptQueue, InterruptSource};
+use log::warn;
+
+use crate::{
+    interrupts::{InterruptQueue, InterruptSource},
+    UNUSED_BYTE,
+};
 use divider::Divider;
 use timer_control::TimerControl;
 use timer_counter::TimerCounter;
 
-pub const DIV_ADDR: usize = 0xFF04;
-pub const TIMA_ADDR: usize = 0xFF05;
-pub const TMA_ADDR: usize = 0xFF06;
-pub const TAC_ADDR: usize = 0xFF07;
+const DIV_ADDR: usize = 0xFF04;
+const TIMA_ADDR: usize = 0xFF05;
+const TMA_ADDR: usize = 0xFF06;
+const TAC_ADDR: usize = 0xFF07;
+
+pub const TIMER_ADDR_START: usize = DIV_ADDR;
+pub const TIMER_ADDR_END: usize = TAC_ADDR;
 
 #[derive(Default)]
 pub struct Timer {
@@ -21,19 +29,15 @@ pub struct Timer {
 }
 
 impl Timer {
-    pub fn step(&mut self, cpu_cycles: u16) {
-        let div_mask = self.tac.clock_select.to_div_mask();
-
-        let prev_clock_bit_high = self.div.is_clock_bit_high(div_mask);
-        self.div.step(cpu_cycles);
-        let curr_clock_bit_high = self.div.is_clock_bit_high(div_mask);
-
-        let falling_edge_detected = prev_clock_bit_high && !curr_clock_bit_high;
-
-        if self.tac.enabled && falling_edge_detected {
-            let overflow = self.counter.increment();
-            if overflow {
-                self.interrupt_queue.raise(InterruptSource::Timer);
+    pub fn read_byte(&self, address: usize) -> u8 {
+        match address {
+            DIV_ADDR => self.div.read(),
+            TIMA_ADDR => self.counter.tima,
+            TMA_ADDR => self.counter.tma,
+            TAC_ADDR => self.tac.into(),
+            _ => {
+                warn!("Cannot read from address: 0x{:04x}", address);
+                UNUSED_BYTE
             }
         }
     }
@@ -48,7 +52,10 @@ impl Timer {
             TIMA_ADDR => self.counter.tima = value,
             TMA_ADDR => self.counter.tma = value,
             TAC_ADDR => self.tac = value.into(),
-            _ => {}
+            _ => warn!(
+                "Cannot write to address: 0x{:04x} value: 0x{:x}",
+                address, value
+            ),
         }
 
         if address == TAC_ADDR || address == DIV_ADDR {
@@ -61,6 +68,23 @@ impl Timer {
                 if overflow {
                     self.interrupt_queue.raise(InterruptSource::Timer);
                 }
+            }
+        }
+    }
+
+    pub fn step(&mut self, cpu_cycles: u16) {
+        let div_mask = self.tac.clock_select.to_div_mask();
+
+        let prev_clock_bit_high = self.div.is_clock_bit_high(div_mask);
+        self.div.step(cpu_cycles);
+        let curr_clock_bit_high = self.div.is_clock_bit_high(div_mask);
+
+        let falling_edge_detected = prev_clock_bit_high && !curr_clock_bit_high;
+
+        if self.tac.enabled && falling_edge_detected {
+            let overflow = self.counter.increment();
+            if overflow {
+                self.interrupt_queue.raise(InterruptSource::Timer);
             }
         }
     }

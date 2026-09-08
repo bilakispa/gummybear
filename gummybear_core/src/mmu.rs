@@ -15,7 +15,7 @@ use crate::{
         Ppu, OAM_ADDR_END, OAM_ADDR_START, PPU_IO_ADDR_END, PPU_IO_ADDR_START, VRAM_ADDR_END,
         VRAM_ADDR_START,
     },
-    timer::{Timer, DIV_ADDR, TAC_ADDR, TIMA_ADDR, TMA_ADDR},
+    timer::{Timer, TIMER_ADDR_END, TIMER_ADDR_START},
     UNUSED_BYTE,
 };
 use hram::{Hram, HRAM_ADDR_END, HRAM_ADDR_START};
@@ -81,10 +81,7 @@ impl Mmu {
                 self.wram.read_byte(address)
             }
             JOYPAD_ADDR => self.joypad.borrow().read_byte(),
-            DIV_ADDR => self.timer.borrow().div.read(),
-            TIMA_ADDR => self.timer.borrow().counter.tima,
-            TMA_ADDR => self.timer.borrow().counter.tma,
-            TAC_ADDR => self.timer.borrow().tac.into(),
+            TIMER_ADDR_START..=TIMER_ADDR_END => self.timer.borrow().read_byte(address),
             INTERRUPT_FLAG_ADDR => self.interrupts.borrow().flag,
             APU_ADDR_START..=APU_ADDR_END => self.apu.borrow().read_byte(address),
             BOOT_ROM_DISABLE_ADDR => UNUSED_BYTE,
@@ -111,7 +108,7 @@ impl Mmu {
                 self.wram.write_byte(address, value)
             }
             JOYPAD_ADDR => self.joypad.borrow_mut().write_byte(value),
-            DIV_ADDR..=TAC_ADDR => self.timer.borrow_mut().write_byte(address, value),
+            TIMER_ADDR_START..=TIMER_ADDR_END => self.timer.borrow_mut().write_byte(address, value),
             INTERRUPT_FLAG_ADDR => self.interrupts.borrow_mut().flag = value,
             APU_ADDR_START..=APU_ADDR_END => self.apu.borrow_mut().write_byte(address, value),
             BOOT_ROM_DISABLE_ADDR => {
