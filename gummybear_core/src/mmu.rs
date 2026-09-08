@@ -82,11 +82,12 @@ impl Mmu {
             }
             JOYPAD_ADDR => self.joypad.borrow().read_byte(),
             TIMER_ADDR_START..=TIMER_ADDR_END => self.timer.borrow().read_byte(address),
-            INTERRUPT_FLAG_ADDR => self.interrupts.borrow().flag,
+            INTERRUPT_FLAG_ADDR | INTERRUPT_ENABLE_ADDR => {
+                self.interrupts.borrow().read_byte(address)
+            }
             APU_ADDR_START..=APU_ADDR_END => self.apu.borrow().read_byte(address),
             BOOT_ROM_DISABLE_ADDR => UNUSED_BYTE,
             HRAM_ADDR_START..=HRAM_ADDR_END => self.hram.read_byte(address),
-            INTERRUPT_ENABLE_ADDR => self.interrupts.borrow().enable,
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
                 UNUSED_BYTE
@@ -109,7 +110,9 @@ impl Mmu {
             }
             JOYPAD_ADDR => self.joypad.borrow_mut().write_byte(value),
             TIMER_ADDR_START..=TIMER_ADDR_END => self.timer.borrow_mut().write_byte(address, value),
-            INTERRUPT_FLAG_ADDR => self.interrupts.borrow_mut().flag = value,
+            INTERRUPT_FLAG_ADDR | INTERRUPT_ENABLE_ADDR => {
+                self.interrupts.borrow_mut().write_byte(address, value)
+            }
             APU_ADDR_START..=APU_ADDR_END => self.apu.borrow_mut().write_byte(address, value),
             BOOT_ROM_DISABLE_ADDR => {
                 if value != 0 {
@@ -117,7 +120,6 @@ impl Mmu {
                 }
             }
             HRAM_ADDR_START..=HRAM_ADDR_END => self.hram.write_byte(address, value),
-            INTERRUPT_ENABLE_ADDR => self.interrupts.borrow_mut().enable = value,
             _ => warn!(
                 "Cannot write to address: 0x{:04x} value: 0x{:x}",
                 address, value

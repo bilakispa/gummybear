@@ -1,7 +1,9 @@
 mod interrupt_queue;
 mod interrupt_source;
 
-use crate::{cpu::Cpu, mmu::Mmu, utils::push_to_stack};
+use log::warn;
+
+use crate::{cpu::Cpu, mmu::Mmu, utils::push_to_stack, UNUSED_BYTE};
 
 pub use interrupt_queue::InterruptQueue;
 pub use interrupt_source::InterruptSource;
@@ -13,11 +15,33 @@ const INTERRUPT_TRIGGERED_CYCLES: u16 = 20;
 
 #[derive(Default)]
 pub struct Interrupts {
-    pub enable: u8,
-    pub flag: u8,
+    enable: u8,
+    flag: u8,
 }
 
 impl Interrupts {
+    pub fn read_byte(&self, address: usize) -> u8 {
+        match address {
+            INTERRUPT_FLAG_ADDR => self.flag,
+            INTERRUPT_ENABLE_ADDR => self.enable,
+            _ => {
+                warn!("Cannot read from address: 0x{:04x}", address);
+                UNUSED_BYTE
+            }
+        }
+    }
+
+    pub fn write_byte(&mut self, address: usize, value: u8) {
+        match address {
+            INTERRUPT_FLAG_ADDR => self.flag = value,
+            INTERRUPT_ENABLE_ADDR => self.enable = value,
+            _ => warn!(
+                "Cannot write to address: 0x{:04x} value: 0x{:x}",
+                address, value
+            ),
+        }
+    }
+
     pub fn has_pending(&self) -> bool {
         self.pending() != 0
     }
