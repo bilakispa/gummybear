@@ -1,10 +1,10 @@
-pub const WRAM_START: usize = 0xC000;
-pub const WRAM_END: usize = 0xDFFF;
-pub const ECHO_RAM_START: usize = 0xE000;
-pub const ECHO_RAM_END: usize = 0xFDFF;
-
-const WRAM_MASK: usize = WRAM_END - WRAM_START;
+pub const WRAM_ADDR_START: usize = 0xC000;
+pub const WRAM_ADDR_END: usize = 0xDFFF;
+const WRAM_MASK: usize = WRAM_ADDR_END - WRAM_ADDR_START;
 const WRAM_SIZE: usize = WRAM_MASK + 1;
+
+pub const ECHO_RAM_ADDR_START: usize = 0xE000;
+pub const ECHO_RAM_ADDR_END: usize = 0xFDFF;
 
 pub struct Wram {
     data: [u8; WRAM_SIZE],

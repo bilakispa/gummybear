@@ -8,8 +8,8 @@ const MAP_SIZE: usize = MAP_WIDTH * MAP_WIDTH;
 const TILE_MAPS_SIZE: usize = MAP_COUNT * MAP_SIZE;
 const TILE_INDEX_SIGNED_OFFSET: i16 = 0x100;
 
-pub const VRAM_START: usize = 0x8000;
-pub const VRAM_END: usize = 0x9FFF;
+pub const VRAM_ADDR_START: usize = 0x8000;
+pub const VRAM_ADDR_END: usize = 0x9FFF;
 
 pub struct Vram {
     tile_data: [u8; TILE_DATA_SIZE],

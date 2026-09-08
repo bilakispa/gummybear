@@ -11,19 +11,21 @@ use noise_channel::NoiseChannel;
 use square_channel::SquareChannel;
 use wave_channel::WaveChannel;
 
-pub const CHANNEL_1_START_ADDRESS: usize = 0xFF10;
-const CHANNEL_1_END_ADDRESS: usize = 0xFF14;
-const CHANNEL_2_START_ADDRESS: usize = 0xFF15;
-const CHANNEL_2_END_ADDRESS: usize = 0xFF19;
-const CHANNEL_3_START_ADDRESS: usize = 0xFF1A;
-const CHANNEL_3_END_ADDRESS: usize = 0xFF1E;
-const CHANNEL_4_START_ADDRESS: usize = 0xFF1F;
-pub const CHANNEL_4_END_ADDRESS: usize = 0xFF23;
+pub const CHANNEL_1_ADDR_START: usize = 0xFF10;
+const CHANNEL_1_ADDR_END: usize = 0xFF14;
 
-pub const WAVE_RAM_START_ADDRESS: usize = 0xFF30;
-pub const WAVE_RAM_END_ADDRESS: usize = 0xFF3F;
+const CHANNEL_2_ADDR_START: usize = 0xFF15;
+const CHANNEL_2_ADDR_END: usize = 0xFF19;
 
-const WAVE_RAM_SIZE: usize = WAVE_RAM_END_ADDRESS - WAVE_RAM_START_ADDRESS + 1;
+const CHANNEL_3_ADDR_START: usize = 0xFF1A;
+const CHANNEL_3_ADDR_END: usize = 0xFF1E;
+
+const CHANNEL_4_ADDR_START: usize = 0xFF1F;
+pub const CHANNEL_4_ADDR_END: usize = 0xFF23;
+
+pub const WAVE_RAM_ADDR_START: usize = 0xFF30;
+pub const WAVE_RAM_ADDR_END: usize = 0xFF3F;
+const WAVE_RAM_SIZE: usize = WAVE_RAM_ADDR_END - WAVE_RAM_ADDR_START + 1;
 
 type ChannelEnableFlags = (
     Rc<Cell<bool>>,
@@ -53,24 +55,24 @@ impl Default for AudioChannels {
 impl AudioChannels {
     pub fn read_byte(&self, address: usize) -> u8 {
         match address {
-            CHANNEL_1_START_ADDRESS..=CHANNEL_1_END_ADDRESS => {
-                let offset = address - CHANNEL_1_START_ADDRESS;
+            CHANNEL_1_ADDR_START..=CHANNEL_1_ADDR_END => {
+                let offset = address - CHANNEL_1_ADDR_START;
                 self.channel_1.read_byte(offset)
             }
-            CHANNEL_2_START_ADDRESS..=CHANNEL_2_END_ADDRESS => {
-                let offset = address - CHANNEL_2_START_ADDRESS;
+            CHANNEL_2_ADDR_START..=CHANNEL_2_ADDR_END => {
+                let offset = address - CHANNEL_2_ADDR_START;
                 self.channel_2.read_byte(offset)
             }
-            CHANNEL_3_START_ADDRESS..=CHANNEL_3_END_ADDRESS => {
-                let offset = address - CHANNEL_3_START_ADDRESS;
+            CHANNEL_3_ADDR_START..=CHANNEL_3_ADDR_END => {
+                let offset = address - CHANNEL_3_ADDR_START;
                 self.channel_3.read_byte(offset)
             }
-            CHANNEL_4_START_ADDRESS..=CHANNEL_4_END_ADDRESS => {
-                let offset = address - CHANNEL_4_START_ADDRESS;
+            CHANNEL_4_ADDR_START..=CHANNEL_4_ADDR_END => {
+                let offset = address - CHANNEL_4_ADDR_START;
                 self.channel_4.read_byte(offset)
             }
-            WAVE_RAM_START_ADDRESS..=WAVE_RAM_END_ADDRESS => {
-                let offset = address - WAVE_RAM_START_ADDRESS;
+            WAVE_RAM_ADDR_START..=WAVE_RAM_ADDR_END => {
+                let offset = address - WAVE_RAM_ADDR_START;
                 self.channel_3.read_wave_ram(offset)
             }
             _ => unreachable!(),
@@ -79,24 +81,24 @@ impl AudioChannels {
 
     pub fn write_byte(&mut self, address: usize, value: u8) {
         match address {
-            CHANNEL_1_START_ADDRESS..=CHANNEL_1_END_ADDRESS => {
-                let offset = address - CHANNEL_1_START_ADDRESS;
+            CHANNEL_1_ADDR_START..=CHANNEL_1_ADDR_END => {
+                let offset = address - CHANNEL_1_ADDR_START;
                 self.channel_1.write_byte(offset, value);
             }
-            CHANNEL_2_START_ADDRESS..=CHANNEL_2_END_ADDRESS => {
-                let offset = address - CHANNEL_2_START_ADDRESS;
+            CHANNEL_2_ADDR_START..=CHANNEL_2_ADDR_END => {
+                let offset = address - CHANNEL_2_ADDR_START;
                 self.channel_2.write_byte(offset, value);
             }
-            CHANNEL_3_START_ADDRESS..=CHANNEL_3_END_ADDRESS => {
-                let offset = address - CHANNEL_3_START_ADDRESS;
+            CHANNEL_3_ADDR_START..=CHANNEL_3_ADDR_END => {
+                let offset = address - CHANNEL_3_ADDR_START;
                 self.channel_3.write_byte(offset, value);
             }
-            CHANNEL_4_START_ADDRESS..=CHANNEL_4_END_ADDRESS => {
-                let offset = address - CHANNEL_4_START_ADDRESS;
+            CHANNEL_4_ADDR_START..=CHANNEL_4_ADDR_END => {
+                let offset = address - CHANNEL_4_ADDR_START;
                 self.channel_4.write_byte(offset, value);
             }
-            WAVE_RAM_START_ADDRESS..=WAVE_RAM_END_ADDRESS => {
-                let offset = address - WAVE_RAM_START_ADDRESS;
+            WAVE_RAM_ADDR_START..=WAVE_RAM_ADDR_END => {
+                let offset = address - WAVE_RAM_ADDR_START;
                 self.channel_3.write_wave_ram(offset, value);
             }
             _ => unreachable!(),

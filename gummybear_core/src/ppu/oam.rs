@@ -5,9 +5,9 @@ use oam_entry::{OamEntry, OAM_ENTRY_SIZE};
 
 pub use oam_entry::{OBJECT_X_MIN_OFFSET, OBJECT_Y_MIN_OFFSET};
 
-pub const OAM_START: usize = 0xFE00;
-pub const OAM_END: usize = 0xFE9F;
-pub const OAM_SIZE: usize = OAM_END - OAM_START + 1;
+pub const OAM_ADDR_START: usize = 0xFE00;
+pub const OAM_ADDR_END: usize = 0xFE9F;
+pub const OAM_SIZE: usize = OAM_ADDR_END - OAM_ADDR_START + 1;
 
 pub const OAM_ENTRIES: usize = OAM_SIZE / OAM_ENTRY_SIZE;
 

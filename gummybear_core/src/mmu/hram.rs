@@ -1,7 +1,6 @@
-pub const HRAM_START: usize = 0xFF80;
-pub const HRAM_END: usize = 0xFFFE;
-
-const HRAM_SIZE: usize = HRAM_END - HRAM_START + 1;
+pub const HRAM_ADDR_START: usize = 0xFF80;
+pub const HRAM_ADDR_END: usize = 0xFFFE;
+const HRAM_SIZE: usize = HRAM_ADDR_END - HRAM_ADDR_START + 1;
 
 pub struct Hram {
     data: [u8; HRAM_SIZE],
@@ -26,6 +25,6 @@ impl Hram {
 
     #[inline]
     fn normalize(&self, address: usize) -> usize {
-        address - HRAM_START
+        address - HRAM_ADDR_START
     }
 }

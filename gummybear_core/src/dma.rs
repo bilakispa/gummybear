@@ -1,8 +1,8 @@
-use crate::{mmu::Mmu, ppu::OAM_START};
+use crate::{mmu::Mmu, ppu::OAM_ADDR_START};
 
 const DMA_TRANSFER_CYCLES: u8 = 160;
 
-pub const DMA_ADDRESS: usize = 0xFF46;
+pub const DMA_ADDR: usize = 0xFF46;
 
 #[derive(Default)]
 pub struct Dma {
@@ -27,7 +27,7 @@ impl Dma {
         }
 
         let source = self.source_address + self.index as u16;
-        let destination = OAM_START as u16 + self.index as u16;
+        let destination = OAM_ADDR_START as u16 + self.index as u16;
 
         let value = mmu.read_byte(source);
         mmu.write_byte(destination, value);
