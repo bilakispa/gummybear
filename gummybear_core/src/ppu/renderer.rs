@@ -32,6 +32,23 @@ pub struct Renderer {
     pub tile_cache: TileCache,
 }
 
+impl Default for Renderer {
+    fn default() -> Self {
+        Self {
+            framebuffer: [[0; SCREEN_WIDTH]; SCREEN_HEIGHT],
+            scy: 0,
+            scx: 0,
+            wy: 0,
+            wx: 0,
+            window_line: 0,
+            bgp: Palette::new(0b11111100),
+            obp0: Palette::new(0b11111111),
+            obp1: Palette::new(0b11111111),
+            tile_cache: TileCache::default(),
+        }
+    }
+}
+
 impl Renderer {
     pub fn render_scanline(&mut self, ly: u8, lcdc: &mut LCDControl, vram: &Vram, oam: &Oam) {
         self.clear_scanline(ly);
@@ -235,22 +252,5 @@ impl Renderer {
         let offset = coord % TILE_SIZE;
 
         (tile_coord, offset)
-    }
-}
-
-impl Default for Renderer {
-    fn default() -> Self {
-        Self {
-            framebuffer: [[0; SCREEN_WIDTH]; SCREEN_HEIGHT],
-            scy: 0,
-            scx: 0,
-            wy: 0,
-            wx: 0,
-            window_line: 0,
-            bgp: Palette::new(0b11111100),
-            obp0: Palette::new(0b11111111),
-            obp1: Palette::new(0b11111111),
-            tile_cache: TileCache::default(),
-        }
     }
 }

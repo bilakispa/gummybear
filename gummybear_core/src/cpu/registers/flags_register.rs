@@ -19,6 +19,34 @@ pub struct FlagsRegister {
     pub c: bool,
 }
 
+impl From<u8> for FlagsRegister {
+    fn from(value: u8) -> Self {
+        Self {
+            z: (value & Flag::Zero as u8) != 0,
+            n: (value & Flag::Negative as u8) != 0,
+            h: (value & Flag::HalfCarry as u8) != 0,
+            c: (value & Flag::Carry as u8) != 0,
+        }
+    }
+}
+
+impl From<FlagsRegister> for u8 {
+    fn from(value: FlagsRegister) -> Self {
+        let zero_bit = if value.z { Flag::Zero as u8 } else { 0 };
+        let negative_bit = if value.n { Flag::Negative as u8 } else { 0 };
+        let half_carry_bit = if value.h { Flag::HalfCarry as u8 } else { 0 };
+        let carry_bit = if value.c { Flag::Carry as u8 } else { 0 };
+
+        zero_bit | negative_bit | half_carry_bit | carry_bit
+    }
+}
+
+impl From<FlagsRegister> for u16 {
+    fn from(value: FlagsRegister) -> Self {
+        u16::from(u8::from(value))
+    }
+}
+
 impl FlagsRegister {
     pub fn check_zero(&mut self, value: u8) {
         self.z = value == 0;
@@ -50,33 +78,5 @@ impl FlagsRegister {
 
     pub fn check_carry_add_low_byte(&mut self, lhs: u16, rhs: u8) {
         self.c = (lhs & 0xFF) + rhs as u16 > 0xFF;
-    }
-}
-
-impl From<u8> for FlagsRegister {
-    fn from(value: u8) -> Self {
-        Self {
-            z: (value & Flag::Zero as u8) != 0,
-            n: (value & Flag::Negative as u8) != 0,
-            h: (value & Flag::HalfCarry as u8) != 0,
-            c: (value & Flag::Carry as u8) != 0,
-        }
-    }
-}
-
-impl From<FlagsRegister> for u8 {
-    fn from(value: FlagsRegister) -> Self {
-        let zero_bit = if value.z { Flag::Zero as u8 } else { 0 };
-        let negative_bit = if value.n { Flag::Negative as u8 } else { 0 };
-        let half_carry_bit = if value.h { Flag::HalfCarry as u8 } else { 0 };
-        let carry_bit = if value.c { Flag::Carry as u8 } else { 0 };
-
-        zero_bit | negative_bit | half_carry_bit | carry_bit
-    }
-}
-
-impl From<FlagsRegister> for u16 {
-    fn from(value: FlagsRegister) -> Self {
-        u16::from(u8::from(value))
     }
 }
