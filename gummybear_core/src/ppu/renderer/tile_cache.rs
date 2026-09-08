@@ -1,6 +1,6 @@
 pub mod cached_tile;
 
-use crate::ppu::vram::{Vram, BYTES_PER_TILE, TILE_COUNT, TILE_DATA_SIZE};
+use crate::ppu::vram::{Vram, BYTES_PER_TILE, TILE_COUNT, TILE_DATA_SIZE, VRAM_ADDR_START};
 use cached_tile::CachedTile;
 
 pub use cached_tile::{Tile, TILE_SIZE};
@@ -18,12 +18,14 @@ impl Default for TileCache {
 }
 
 impl TileCache {
-    pub fn invalidate_tile(&mut self, offset: usize) {
-        if offset >= TILE_DATA_SIZE {
+    pub fn invalidate_tile(&mut self, address: usize) {
+        let addr = self.normalize(address);
+
+        if addr >= TILE_DATA_SIZE {
             return;
         }
 
-        let tile_index = offset / BYTES_PER_TILE;
+        let tile_index = addr / BYTES_PER_TILE;
         self.cache[tile_index].valid = false;
     }
 
@@ -58,5 +60,10 @@ impl TileCache {
         }
 
         decoded_tile
+    }
+
+    #[inline]
+    fn normalize(&self, address: usize) -> usize {
+        address - VRAM_ADDR_START
     }
 }

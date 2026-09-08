@@ -78,11 +78,13 @@ impl Mmu {
             BANKN_ADDR_START..=BANKN_ADDR_END => {
                 self.cartridge.borrow().bankn[address - BANKN_ADDR_START]
             }
-            VRAM_ADDR_START..=VRAM_ADDR_END => self.ppu.borrow().read_vram(address),
+            DMA_ADDR => self.dma.borrow().transfer_value,
+            VRAM_ADDR_START..=VRAM_ADDR_END
+            | OAM_ADDR_START..=OAM_ADDR_END
+            | PPU_IO_ADDR_START..=PPU_IO_ADDR_END => self.ppu.borrow().read_byte(address),
             WRAM_ADDR_START..=WRAM_ADDR_END | ECHO_RAM_ADDR_START..=ECHO_RAM_ADDR_END => {
                 self.wram.read_byte(address)
             }
-            OAM_ADDR_START..=OAM_ADDR_END => self.ppu.borrow().read_oam(address),
             JOYPAD_ADDR => self.joypad.borrow().read_byte(),
             DIV_ADDR => self.timer.borrow().div.read(),
             TIMA_ADDR => self.timer.borrow().counter.tima,
@@ -90,8 +92,6 @@ impl Mmu {
             TAC_ADDR => self.timer.borrow().tac.into(),
             INTERRUPT_FLAG_ADDR => self.interrupts.borrow().flag,
             APU_ADDR_START..=APU_ADDR_END => self.apu.borrow().read_byte(address),
-            DMA_ADDR => self.dma.borrow().transfer_value,
-            PPU_IO_ADDR_START..=PPU_IO_ADDR_END => self.ppu.borrow().read_io(address),
             BOOT_ROM_DISABLE_ADDR => 0xFF,
             HRAM_ADDR_START..=HRAM_ADDR_END => self.hram.read_byte(address),
             INTERRUPT_ENABLE_ADDR => self.interrupts.borrow().enable,
@@ -106,19 +106,19 @@ impl Mmu {
         let address = address as usize;
 
         match address {
-            VRAM_ADDR_START..=VRAM_ADDR_END => self.ppu.borrow_mut().write_vram(address, value),
+            DMA_ADDR => self.dma.borrow_mut().start_transfer(value),
+            VRAM_ADDR_START..=VRAM_ADDR_END
+            | OAM_ADDR_START..=OAM_ADDR_END
+            | PPU_IO_ADDR_START..=PPU_IO_ADDR_END => {
+                self.ppu.borrow_mut().write_byte(address, value)
+            }
             WRAM_ADDR_START..=WRAM_ADDR_END | ECHO_RAM_ADDR_START..=ECHO_RAM_ADDR_END => {
                 self.wram.write_byte(address, value)
             }
-            OAM_ADDR_START..=OAM_ADDR_END => self.ppu.borrow_mut().write_oam(address, value),
             JOYPAD_ADDR => self.joypad.borrow_mut().write_byte(value),
             DIV_ADDR..=TAC_ADDR => self.timer.borrow_mut().write_byte(address, value),
             INTERRUPT_FLAG_ADDR => self.interrupts.borrow_mut().flag = value,
             APU_ADDR_START..=APU_ADDR_END => self.apu.borrow_mut().write_byte(address, value),
-            DMA_ADDR => self.dma.borrow_mut().start_transfer(value),
-            PPU_IO_ADDR_START..=PPU_IO_ADDR_END => {
-                self.ppu.borrow_mut().write_io(address, value);
-            }
             BOOT_ROM_DISABLE_ADDR => {
                 if value != 0 {
                     info!("Boot ROM disabled. Entry point reached.");

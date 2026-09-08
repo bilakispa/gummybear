@@ -26,17 +26,13 @@ impl Default for Oam {
 }
 
 impl Oam {
-    pub fn read_byte(&self, rel_address: usize) -> u8 {
-        let entry_index = rel_address / OAM_ENTRY_SIZE;
-        let entry_byte = rel_address % OAM_ENTRY_SIZE;
-
+    pub fn read_byte(&self, address: usize) -> u8 {
+        let (entry_index, entry_byte) = self.normalize(address);
         self.entries[entry_index].read_byte(entry_byte)
     }
 
-    pub fn write_byte(&mut self, rel_address: usize, value: u8) {
-        let entry_index = rel_address / OAM_ENTRY_SIZE;
-        let entry_byte = rel_address % OAM_ENTRY_SIZE;
-
+    pub fn write_byte(&mut self, address: usize, value: u8) {
+        let (entry_index, entry_byte) = self.normalize(address);
         self.entries[entry_index].write_byte(entry_byte, value);
     }
 
@@ -63,5 +59,11 @@ impl Oam {
             .into_iter()
             .map(|(_, entry)| entry)
             .collect()
+    }
+
+    #[inline]
+    fn normalize(&self, address: usize) -> (usize, usize) {
+        let addr = address - OAM_ADDR_START;
+        (addr / OAM_ENTRY_SIZE, addr % OAM_ENTRY_SIZE)
     }
 }
