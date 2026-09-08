@@ -70,6 +70,7 @@ impl Mmu {
             BOOT_ROM_ADDR_START..=BOOT_ROM_ADDR_END if self.boot_rom.borrow().is_enabled() => {
                 self.boot_rom.borrow().read_byte(address)
             }
+            BOOT_ROM_DISABLE_ADDR => UNUSED_BYTE,
             BANK0_ADDR_START..=BANK0_ADDR_END => {
                 self.cartridge.borrow().bank0[address - BANK0_ADDR_START]
             }
@@ -96,7 +97,6 @@ impl Mmu {
                 self.interrupts.borrow().read_byte(address)
             }
             APU_ADDR_START..=APU_ADDR_END => self.apu.borrow().read_byte(address),
-            BOOT_ROM_DISABLE_ADDR => UNUSED_BYTE,
             HRAM_ADDR_START..=HRAM_ADDR_END => self.hram.read_byte(address),
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
@@ -109,6 +109,11 @@ impl Mmu {
         let address = address as usize;
 
         match address {
+            BOOT_ROM_DISABLE_ADDR => {
+                if value != 0 {
+                    self.boot_rom.borrow_mut().disable();
+                }
+            }
             DMA_ADDR => self.dma.borrow_mut().write_byte(value),
             VRAM_ADDR_START..=VRAM_ADDR_END
             | OAM_ADDR_START..=OAM_ADDR_END
@@ -127,11 +132,6 @@ impl Mmu {
                 self.interrupts.borrow_mut().write_byte(address, value)
             }
             APU_ADDR_START..=APU_ADDR_END => self.apu.borrow_mut().write_byte(address, value),
-            BOOT_ROM_DISABLE_ADDR => {
-                if value != 0 {
-                    self.boot_rom.borrow_mut().disable();
-                }
-            }
             HRAM_ADDR_START..=HRAM_ADDR_END => self.hram.write_byte(address, value),
             _ => warn!(
                 "Cannot write to address: 0x{:04x} value: 0x{:x}",

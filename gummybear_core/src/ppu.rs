@@ -32,9 +32,11 @@ const OBP0_ADDR: usize = 0xFF48;
 const OBP1_ADDR: usize = 0xFF49;
 const WY_ADDR: usize = 0xFF4A;
 const WX_ADDR: usize = 0xFF4B;
+const UNMAPPED_IO_ADDR_START: usize = 0xFF4C;
+const UNMAPPED_IO_ADDR_END: usize = 0xFF7F;
 
 pub const PPU_IO_ADDR_START: usize = LCDC_ADDR;
-pub const PPU_IO_ADDR_END: usize = WX_ADDR;
+pub const PPU_IO_ADDR_END: usize = UNMAPPED_IO_ADDR_END;
 
 const TOTAL_SCANLINES: u8 = 154;
 
@@ -92,6 +94,7 @@ impl Ppu {
             OBP1_ADDR => self.renderer.obp1.into(),
             WY_ADDR => self.renderer.wy,
             WX_ADDR => self.renderer.wx,
+            UNMAPPED_IO_ADDR_START..=UNMAPPED_IO_ADDR_END => UNUSED_BYTE,
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
                 UNUSED_BYTE
@@ -131,6 +134,7 @@ impl Ppu {
             OBP1_ADDR => self.renderer.obp1 = value.into(),
             WY_ADDR => self.renderer.wy = value,
             WX_ADDR => self.renderer.wx = value,
+            UNMAPPED_IO_ADDR_START..=UNMAPPED_IO_ADDR_END => {}
             _ => {
                 warn!(
                     "Cannot write to address: 0x{:04x} value: 0x{:x}",
