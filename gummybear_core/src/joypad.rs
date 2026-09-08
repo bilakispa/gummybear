@@ -4,6 +4,8 @@ use crate::interrupts::{InterruptQueue, InterruptSource};
 
 pub use joypad_button::{ActionButton, DirectionalButton, JoypadButton};
 
+pub const JOYPAD_ADDR: usize = 0xFF00;
+
 const P1_ALWAYS_SET_BITS: u8 = 0xC0;
 
 const P1_DIRECTIONAL_BUTTONS_SELECT: u8 = 0x10;

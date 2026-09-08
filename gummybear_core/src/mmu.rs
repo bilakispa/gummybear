@@ -10,7 +10,7 @@ use crate::{
     cartridge::{Cartridge, BANK0_ADDR_END, BANK0_ADDR_START, BANKN_ADDR_END, BANKN_ADDR_START},
     dma::{Dma, DMA_ADDR},
     interrupts::{Interrupts, INTERRUPT_ENABLE_ADDR, INTERRUPT_FLAG_ADDR},
-    joypad::Joypad,
+    joypad::{Joypad, JOYPAD_ADDR},
     ppu::{
         Ppu, OAM_ADDR_END, OAM_ADDR_START, PPU_IO_ADDR_END, PPU_IO_ADDR_START, VRAM_ADDR_END,
         VRAM_ADDR_START,
@@ -20,8 +20,6 @@ use crate::{
 };
 use hram::{Hram, HRAM_ADDR_END, HRAM_ADDR_START};
 use wram::{Wram, ECHO_RAM_ADDR_END, ECHO_RAM_ADDR_START, WRAM_ADDR_END, WRAM_ADDR_START};
-
-const JOYPAD_ADDR: usize = 0xFF00;
 
 pub struct Mmu {
     apu: Rc<RefCell<Apu>>,
