@@ -7,13 +7,17 @@ pub const DMA_ADDR: usize = 0xFF46;
 #[derive(Default)]
 pub struct Dma {
     pub active: bool,
-    pub transfer_value: u8,
+    transfer_value: u8,
     source_address: u16,
     index: u8,
 }
 
 impl Dma {
-    pub fn start_transfer(&mut self, value: u8) {
+    pub fn read_byte(&self) -> u8 {
+        self.transfer_value
+    }
+
+    pub fn write_byte(&mut self, value: u8) {
         self.active = true;
         self.transfer_value = value;
         self.source_address = (value as u16) << 8;

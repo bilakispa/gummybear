@@ -75,7 +75,7 @@ impl Mmu {
             BANKN_ADDR_START..=BANKN_ADDR_END => {
                 self.cartridge.borrow().bankn[address - BANKN_ADDR_START]
             }
-            DMA_ADDR => self.dma.borrow().transfer_value,
+            DMA_ADDR => self.dma.borrow().read_byte(),
             VRAM_ADDR_START..=VRAM_ADDR_END
             | OAM_ADDR_START..=OAM_ADDR_END
             | PPU_IO_ADDR_START..=PPU_IO_ADDR_END => self.ppu.borrow().read_byte(address),
@@ -103,7 +103,7 @@ impl Mmu {
         let address = address as usize;
 
         match address {
-            DMA_ADDR => self.dma.borrow_mut().start_transfer(value),
+            DMA_ADDR => self.dma.borrow_mut().write_byte(value),
             VRAM_ADDR_START..=VRAM_ADDR_END
             | OAM_ADDR_START..=OAM_ADDR_END
             | PPU_IO_ADDR_START..=PPU_IO_ADDR_END => {
