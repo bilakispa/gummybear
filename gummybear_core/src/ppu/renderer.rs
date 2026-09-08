@@ -1,9 +1,11 @@
 mod palette;
 mod tile_cache;
 
-use crate::ppu::oam::{Oam, OBJECT_X_MIN_OFFSET, OBJECT_Y_MIN_OFFSET};
-use crate::ppu::{lcd_control::LCDControl, Vram};
-
+use crate::ppu::{
+    lcd_control::LCDControl,
+    oam::{Oam, OBJECT_X_MIN_OFFSET, OBJECT_Y_MIN_OFFSET},
+    Vram,
+};
 use palette::Palette;
 use tile_cache::{Tile, TileCache};
 

@@ -11,8 +11,9 @@ use sdl2::{
 use gummybear_core::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
 use crate::args::DisplayArgs;
-pub use palette_type::PaletteType;
 use screen_palette::ScreenPalette;
+
+pub use palette_type::PaletteType;
 
 const BYTES_PER_PIXEL: usize = 3;
 

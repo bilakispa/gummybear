@@ -5,7 +5,6 @@ mod helpers;
 use log::error;
 
 use crate::{cpu::Cpu, mmu::Mmu};
-
 use helpers::read_byte_from_pc;
 
 #[derive(Debug)]

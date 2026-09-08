@@ -1,9 +1,8 @@
 mod sweep_direction;
 mod sweep_settings;
 
-use sweep_settings::SweepSettings;
-
 use super::super::period_control::MAX_PERIOD_VALUE;
+use sweep_settings::SweepSettings;
 
 #[derive(Default)]
 pub struct Sweep {

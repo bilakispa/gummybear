@@ -1,7 +1,6 @@
 mod sequencer_events;
 
 use crate::cpu::CPU_CLOCK_SPEED;
-
 use sequencer_events::{SequencerEvents, SEQUENCER_STEPS, SEQUENCE_MAX_STEPS};
 
 const FRAME_SEQUENCER_FREQUENCY: usize = 512;

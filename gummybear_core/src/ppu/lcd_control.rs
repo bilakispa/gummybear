@@ -2,9 +2,10 @@ mod obj_size;
 mod tile_data_select;
 mod tilemap;
 
-pub use obj_size::OBJSize;
 use tile_data_select::TileDataSelect;
 use tilemap::Tilemap;
+
+pub use obj_size::OBJSize;
 
 #[derive(Clone, Copy)]
 pub struct LCDControl {

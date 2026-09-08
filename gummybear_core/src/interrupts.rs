@@ -6,8 +6,8 @@ use crate::{cpu::Cpu, mmu::Mmu, utils::push_to_stack};
 pub use interrupt_queue::InterruptQueue;
 pub use interrupt_source::InterruptSource;
 
-pub const INTERRUPT_FLAG: usize = 0xFF0F;
-pub const INTERRUPT_ENABLE: usize = 0xFFFF;
+pub const INTERRUPT_FLAG_ADDR: usize = 0xFF0F;
+pub const INTERRUPT_ENABLE_ADDR: usize = 0xFFFF;
 
 const INTERRUPT_TRIGGERED_CYCLES: u16 = 20;
 

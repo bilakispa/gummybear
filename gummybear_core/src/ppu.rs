@@ -6,8 +6,10 @@ mod vram;
 
 use log::{trace, warn};
 
-use crate::interrupts::{InterruptQueue, InterruptSource};
-use crate::UNUSED_BYTE;
+use crate::{
+    interrupts::{InterruptQueue, InterruptSource},
+    UNUSED_BYTE,
+};
 use lcd_control::LCDControl;
 use lcd_status::{
     ppu_mode::{PPUMode, DRAWING_CYCLES, HBLANK_CYCLES, OAM_CYCLES, VBLANK_CYCLES},
@@ -15,23 +17,23 @@ use lcd_status::{
 };
 use renderer::{Renderer, SCREEN_HEIGHT};
 
-pub use oam::{Oam, OAM_END, OAM_START};
-pub use vram::{Vram, VRAM_END, VRAM_START};
+pub use oam::{Oam, OAM_ADDR_END, OAM_ADDR_START};
+pub use vram::{Vram, VRAM_ADDR_END, VRAM_ADDR_START};
 
-const LCDC_ADDRESS: usize = 0xFF40;
-const STAT_ADDRESS: usize = 0xFF41;
-const SCY_ADDRESS: usize = 0xFF42;
-const SCX_ADDRESS: usize = 0xFF43;
-const LY_ADDRESS: usize = 0xFF44;
-const LYC_ADDRESS: usize = 0xFF45;
-const BGP_ADDRESS: usize = 0xFF47;
-const OBP0_ADDRESS: usize = 0xFF48;
-const OBP1_ADDRESS: usize = 0xFF49;
-const WY_ADDRESS: usize = 0xFF4A;
-const WX_ADDRESS: usize = 0xFF4B;
+const LCDC_ADDR: usize = 0xFF40;
+const STAT_ADDR: usize = 0xFF41;
+const SCY_ADDR: usize = 0xFF42;
+const SCX_ADDR: usize = 0xFF43;
+const LY_ADDR: usize = 0xFF44;
+const LYC_ADDR: usize = 0xFF45;
+const BGP_ADDR: usize = 0xFF47;
+const OBP0_ADDR: usize = 0xFF48;
+const OBP1_ADDR: usize = 0xFF49;
+const WY_ADDR: usize = 0xFF4A;
+const WX_ADDR: usize = 0xFF4B;
 
-pub const PPU_IO_START_ADDRESS: usize = LCDC_ADDRESS;
-pub const PPU_IO_END_ADDRESS: usize = 0xFF4B; // TODO: move that to constant
+pub const PPU_IO_ADDR_START: usize = LCDC_ADDR;
+pub const PPU_IO_ADDR_END: usize = WX_ADDR;
 
 const TOTAL_SCANLINES: u8 = 154;
 
@@ -50,26 +52,26 @@ pub struct Ppu {
 
 impl Ppu {
     pub fn read_vram(&self, address: usize) -> u8 {
-        self.vram.read_byte(address - VRAM_START)
+        self.vram.read_byte(address - VRAM_ADDR_START)
     }
 
     pub fn read_oam(&self, address: usize) -> u8 {
-        self.oam.read_byte(address - OAM_START)
+        self.oam.read_byte(address - OAM_ADDR_START)
     }
 
     pub fn read_io(&self, address: usize) -> u8 {
         match address {
-            LCDC_ADDRESS => self.lcdc.into(),
-            STAT_ADDRESS => self.stat.into(),
-            SCY_ADDRESS => self.renderer.scy,
-            SCX_ADDRESS => self.renderer.scx,
-            LY_ADDRESS => self.ly,
-            LYC_ADDRESS => self.lyc,
-            BGP_ADDRESS => self.renderer.bgp.into(),
-            OBP0_ADDRESS => self.renderer.obp0.into(),
-            OBP1_ADDRESS => self.renderer.obp1.into(),
-            WY_ADDRESS => self.renderer.wy,
-            WX_ADDRESS => self.renderer.wx,
+            LCDC_ADDR => self.lcdc.into(),
+            STAT_ADDR => self.stat.into(),
+            SCY_ADDR => self.renderer.scy,
+            SCX_ADDR => self.renderer.scx,
+            LY_ADDR => self.ly,
+            LYC_ADDR => self.lyc,
+            BGP_ADDR => self.renderer.bgp.into(),
+            OBP0_ADDR => self.renderer.obp0.into(),
+            OBP1_ADDR => self.renderer.obp1.into(),
+            WY_ADDR => self.renderer.wy,
+            WX_ADDR => self.renderer.wx,
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
                 UNUSED_BYTE
@@ -78,19 +80,19 @@ impl Ppu {
     }
 
     pub fn write_vram(&mut self, address: usize, value: u8) {
-        let offset = address - VRAM_START;
+        let offset = address - VRAM_ADDR_START;
 
         self.vram.write_byte(offset, value);
         self.renderer.tile_cache.invalidate_tile(offset);
     }
 
     pub fn write_oam(&mut self, address: usize, value: u8) {
-        self.oam.write_byte(address - OAM_START, value);
+        self.oam.write_byte(address - OAM_ADDR_START, value);
     }
 
     pub fn write_io(&mut self, address: usize, value: u8) {
         match address {
-            LCDC_ADDRESS => {
+            LCDC_ADDR => {
                 let previous_lcdc = self.lcdc;
                 self.lcdc = value.into();
 
@@ -98,16 +100,16 @@ impl Ppu {
                     self.reset();
                 }
             }
-            STAT_ADDRESS => self.stat.write_byte(value),
-            SCY_ADDRESS => self.renderer.scy = value,
-            SCX_ADDRESS => self.renderer.scx = value,
-            LY_ADDRESS => {
+            STAT_ADDR => self.stat.write_byte(value),
+            SCY_ADDR => self.renderer.scy = value,
+            SCX_ADDR => self.renderer.scx = value,
+            LY_ADDR => {
                 trace!(
                     "Attempted to write to read-only LY register, value: 0x{:x}",
                     value
                 );
             }
-            LYC_ADDRESS => {
+            LYC_ADDR => {
                 self.lyc = value;
 
                 self.stat.update_coincidence(self.ly, self.lyc);
@@ -115,11 +117,11 @@ impl Ppu {
                     self.interrupt_queue.raise(InterruptSource::LCDStat);
                 }
             }
-            BGP_ADDRESS => self.renderer.bgp = value.into(),
-            OBP0_ADDRESS => self.renderer.obp0 = value.into(),
-            OBP1_ADDRESS => self.renderer.obp1 = value.into(),
-            WY_ADDRESS => self.renderer.wy = value,
-            WX_ADDRESS => self.renderer.wx = value,
+            BGP_ADDR => self.renderer.bgp = value.into(),
+            OBP0_ADDR => self.renderer.obp0 = value.into(),
+            OBP1_ADDR => self.renderer.obp1 = value.into(),
+            WY_ADDR => self.renderer.wy = value,
+            WX_ADDR => self.renderer.wx = value,
             _ => {
                 warn!(
                     "Cannot write to address: 0x{:04x} value: 0x{:x}",

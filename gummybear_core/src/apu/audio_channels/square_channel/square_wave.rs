@@ -1,8 +1,7 @@
 mod duty;
 
 use super::super::period_control::MAX_PERIOD_VALUE;
-use crate::apu::APU_CLOCK_SPEED;
-use crate::cpu::CPU_CLOCK_SPEED;
+use crate::{apu::APU_CLOCK_SPEED, cpu::CPU_CLOCK_SPEED};
 use duty::Duty;
 
 const APU_CLOCK_DIVIDER: u16 = (CPU_CLOCK_SPEED / APU_CLOCK_SPEED) as u16;

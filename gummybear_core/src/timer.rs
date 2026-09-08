@@ -3,15 +3,14 @@ mod timer_control;
 mod timer_counter;
 
 use crate::interrupts::{InterruptQueue, InterruptSource};
-
 use divider::Divider;
 use timer_control::TimerControl;
 use timer_counter::TimerCounter;
 
-pub const DIV_ADDRESS: usize = 0xFF04;
-pub const TIMA_ADDRESS: usize = 0xFF05;
-pub const TMA_ADDRESS: usize = 0xFF06;
-pub const TAC_ADDRESS: usize = 0xFF07;
+pub const DIV_ADDR: usize = 0xFF04;
+pub const TIMA_ADDR: usize = 0xFF05;
+pub const TMA_ADDR: usize = 0xFF06;
+pub const TAC_ADDR: usize = 0xFF07;
 
 #[derive(Default)]
 pub struct Timer {
@@ -45,14 +44,14 @@ impl Timer {
         let prev_clock_bit_high = self.div.is_clock_bit_high(div_mask);
 
         match address {
-            DIV_ADDRESS => self.div.write(),
-            TIMA_ADDRESS => self.counter.tima = value,
-            TMA_ADDRESS => self.counter.tma = value,
-            TAC_ADDRESS => self.tac = value.into(),
+            DIV_ADDR => self.div.write(),
+            TIMA_ADDR => self.counter.tima = value,
+            TMA_ADDR => self.counter.tma = value,
+            TAC_ADDR => self.tac = value.into(),
             _ => {}
         }
 
-        if address == TAC_ADDRESS || address == DIV_ADDRESS {
+        if address == TAC_ADDR || address == DIV_ADDR {
             let curr_clock_bit_high = self.div.is_clock_bit_high(div_mask);
 
             let falling_edge_detected = prev_clock_bit_high && !curr_clock_bit_high;

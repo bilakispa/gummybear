@@ -3,9 +3,9 @@ mod sweep;
 
 use std::{cell::Cell, rc::Rc};
 
-use super::length_counter::SquareLength;
-use super::period_control::PeriodControl;
-use super::volume_envelope::VolumeEnvelope;
+use super::{
+    length_counter::SquareLength, period_control::PeriodControl, volume_envelope::VolumeEnvelope,
+};
 use crate::UNUSED_BYTE;
 use square_wave::SquareWave;
 use sweep::Sweep;

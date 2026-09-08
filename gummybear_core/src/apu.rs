@@ -8,17 +8,14 @@ mod sound_status;
 use log::warn;
 
 use crate::UNUSED_BYTE;
-
-use audio_channels::AudioChannels;
+use audio_channels::{
+    AudioChannels, CHANNEL_1_ADDR_START, CHANNEL_4_ADDR_END, WAVE_RAM_ADDR_END, WAVE_RAM_ADDR_START,
+};
 use frame_sequencer::FrameSequencer;
 use master_volume::MasterVolume;
 use sample_buffer::SampleBuffer;
 use sound_panning::SoundPanning;
 use sound_status::SoundStatus;
-
-use audio_channels::{
-    CHANNEL_1_START_ADDRESS, CHANNEL_4_END_ADDRESS, WAVE_RAM_END_ADDRESS, WAVE_RAM_START_ADDRESS,
-};
 
 pub const APU_CLOCK_SPEED: usize = 1_048_576; // 1.048576 MHz
 
@@ -26,8 +23,8 @@ const NR50_ADDRESS: usize = 0xFF24;
 const NR51_ADDRESS: usize = 0xFF25;
 const NR52_ADDRESS: usize = 0xFF26;
 
-pub const APU_START_ADDRESS: usize = CHANNEL_1_START_ADDRESS;
-pub const APU_END_ADDRESS: usize = WAVE_RAM_END_ADDRESS;
+pub const APU_ADDR_START: usize = CHANNEL_1_ADDR_START;
+pub const APU_ADDR_END: usize = WAVE_RAM_ADDR_END;
 
 const CHANNEL_COUNT: usize = 4;
 const OUTPUT_GAIN: f32 = 1.0 / CHANNEL_COUNT as f32;
@@ -74,8 +71,7 @@ impl Default for Apu {
 impl Apu {
     pub fn read_byte(&self, address: usize) -> u8 {
         match address {
-            CHANNEL_1_START_ADDRESS..=CHANNEL_4_END_ADDRESS
-            | WAVE_RAM_START_ADDRESS..=WAVE_RAM_END_ADDRESS => {
+            CHANNEL_1_ADDR_START..=CHANNEL_4_ADDR_END | WAVE_RAM_ADDR_START..=WAVE_RAM_ADDR_END => {
                 self.audio_channels.read_byte(address)
             }
             NR50_ADDRESS => self.master_volume.into(),
@@ -94,8 +90,7 @@ impl Apu {
         }
 
         match address {
-            CHANNEL_1_START_ADDRESS..=CHANNEL_4_END_ADDRESS
-            | WAVE_RAM_START_ADDRESS..=WAVE_RAM_END_ADDRESS => {
+            CHANNEL_1_ADDR_START..=CHANNEL_4_ADDR_END | WAVE_RAM_ADDR_START..=WAVE_RAM_ADDR_END => {
                 self.audio_channels.write_byte(address, value)
             }
             NR50_ADDRESS => self.master_volume = value.into(),

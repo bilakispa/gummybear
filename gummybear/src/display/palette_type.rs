@@ -1,6 +1,6 @@
-use super::screen_palette::ScreenPalette;
-
 use clap::ValueEnum;
+
+use super::screen_palette::ScreenPalette;
 
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 #[clap(rename_all = "kebab-case")]

@@ -1,5 +1,7 @@
-use sdl2::audio::{AudioQueue, AudioSpecDesired};
-use sdl2::Sdl;
+use sdl2::{
+    audio::{AudioQueue, AudioSpecDesired},
+    Sdl,
+};
 
 use gummybear_core::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
 

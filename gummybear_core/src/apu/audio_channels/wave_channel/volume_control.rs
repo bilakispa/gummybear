@@ -1,7 +1,6 @@
 mod output_level;
 
 use crate::UNUSED_BYTE;
-
 use output_level::OutputLevel;
 
 const OUTPUT_LEVEL_BITS: u8 = 0b11;

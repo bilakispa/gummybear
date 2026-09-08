@@ -11,9 +11,8 @@ mod ppu;
 mod timer;
 mod utils;
 
-use std::{cell::RefCell, rc::Rc};
-
 use log::{error, info};
+use std::{cell::RefCell, rc::Rc};
 
 use apu::Apu;
 use boot_rom::BootRom;

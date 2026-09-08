@@ -1,6 +1,5 @@
 use super::super::period_control::MAX_PERIOD_VALUE;
-use crate::apu::APU_CLOCK_SPEED;
-use crate::cpu::CPU_CLOCK_SPEED;
+use crate::{apu::APU_CLOCK_SPEED, cpu::CPU_CLOCK_SPEED};
 
 const WAVE_CLOCK_DIVIDER: u16 = ((CPU_CLOCK_SPEED / APU_CLOCK_SPEED) / 2) as u16;
 const TOTAL_SAMPLES: usize = 32;

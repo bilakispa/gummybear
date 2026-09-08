@@ -4,11 +4,10 @@ mod noise_frequency;
 
 use std::{cell::Cell, rc::Rc};
 
+use super::{
+    length_counter::NoiseLength, period_control::PeriodControl, volume_envelope::VolumeEnvelope,
+};
 use crate::UNUSED_BYTE;
-
-use super::length_counter::NoiseLength;
-use super::period_control::PeriodControl;
-use super::volume_envelope::VolumeEnvelope;
 use lfsr::Lfsr;
 use noise_frequency::NoiseFrequency;
 
