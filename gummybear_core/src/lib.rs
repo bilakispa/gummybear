@@ -90,7 +90,7 @@ impl Core {
 
     pub fn load_cartridge(&mut self, data: Vec<u8>) {
         match self.cartridge.borrow_mut().load(&data) {
-            Ok(_) => info!("Cartridge loaded"),
+            Ok(header) => info!("Cartridge loaded: {:?}", header),
             Err(e) => error!("Failed to load cartridge: {}", e),
         }
     }
