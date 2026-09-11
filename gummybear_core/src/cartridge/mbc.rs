@@ -11,16 +11,14 @@ pub enum Mbc {
 
 impl Mbc {
     pub fn new(header: &Header, data: &[u8]) -> Self {
-        let rom = data.to_vec();
-
         match header.mbc_type {
-            MbcType::RomOnly => Mbc::RomOnly(RomOnly::new(rom)),
+            MbcType::RomOnly => Mbc::RomOnly(RomOnly::new(data)),
             MbcType::Unsupported(code) => {
                 warn!(
                     "Unsupported MBC type: 0x{:02X}. Fallback to RomOnly type.",
                     code
                 );
-                Mbc::RomOnly(RomOnly::new(rom))
+                Mbc::RomOnly(RomOnly::new(data))
             }
         }
     }

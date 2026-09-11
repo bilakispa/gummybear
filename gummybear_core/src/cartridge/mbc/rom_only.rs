@@ -5,8 +5,8 @@ pub struct RomOnly {
 }
 
 impl RomOnly {
-    pub fn new(rom: Vec<u8>) -> Self {
-        Self { rom }
+    pub fn new(data: &[u8]) -> Self {
+        Self { rom: data.to_vec() }
     }
 
     pub fn read_byte(&self, address: usize) -> u8 {
