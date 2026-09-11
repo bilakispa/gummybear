@@ -16,7 +16,7 @@ impl Mbc {
     pub fn new(header: &Header, data: &[u8]) -> Self {
         match header.mbc_type {
             MbcType::RomOnly => Mbc::RomOnly(RomOnly::new(data)),
-            MbcType::Mbc1 => Mbc::Mbc1(Mbc1::new(data)),
+            MbcType::Mbc1 | MbcType::Mbc1Ram => Mbc::Mbc1(Mbc1::new(data)),
             MbcType::Unsupported(code) => {
                 warn!(
                     "Unsupported MBC type: 0x{:02X}. Fallback to RomOnly type.",
