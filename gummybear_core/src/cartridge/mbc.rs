@@ -14,9 +14,13 @@ pub enum Mbc {
 
 impl Mbc {
     pub fn new(header: &Header, data: &[u8]) -> Self {
+        let ram_size = header.ram_size.into();
+
         match header.mbc_type {
             MbcType::RomOnly => Mbc::RomOnly(RomOnly::new(data)),
-            MbcType::Mbc1 | MbcType::Mbc1Ram => Mbc::Mbc1(Mbc1::new(data)),
+            MbcType::Mbc1 | MbcType::Mbc1Ram | MbcType::Mbc1RamBattery => {
+                Mbc::Mbc1(Mbc1::new(data, ram_size))
+            }
             MbcType::Unsupported(code) => {
                 warn!(
                     "Unsupported MBC type: 0x{:02X}. Fallback to RomOnly type.",

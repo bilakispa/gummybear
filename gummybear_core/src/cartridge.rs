@@ -1,5 +1,7 @@
 mod header;
 mod mbc;
+mod ram;
+mod rom;
 
 use header::Header;
 use mbc::Mbc;

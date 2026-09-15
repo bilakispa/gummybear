@@ -1,15 +1,24 @@
 mod mbc_type;
+mod ram_size;
+mod rom_size;
+
+use ram_size::RamSize;
+use rom_size::RomSize;
 
 pub use mbc_type::MbcType;
 
 const TITLE_ADDR_START: usize = 0x0134;
 const TITLE_ADDR_END: usize = 0x0143;
 const MBC_TYPE_ADDR: usize = 0x0147;
+const ROM_SIZE_ADDR: usize = 0x0148;
+const RAM_SIZE_ADDR: usize = 0x0149;
 
 #[derive(Debug)]
 pub struct Header {
     pub title: String,
     pub mbc_type: MbcType,
+    pub rom_size: RomSize,
+    pub ram_size: RamSize,
 }
 
 impl Header {
@@ -23,7 +32,14 @@ impl Header {
             .to_string();
 
         let mbc_type = MbcType::from(data[MBC_TYPE_ADDR]);
+        let rom_size = RomSize::from(data[ROM_SIZE_ADDR]);
+        let ram_size = RamSize::from(data[RAM_SIZE_ADDR]);
 
-        Ok(Self { title, mbc_type })
+        Ok(Self {
+            title,
+            mbc_type,
+            rom_size,
+            ram_size,
+        })
     }
 }
