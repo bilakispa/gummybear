@@ -10,6 +10,7 @@ pub enum RomSize {
     MB2 = 0x06,
     MB4 = 0x07,
     MB8 = 0x08,
+    #[allow(dead_code)]
     Unknown(u8),
 }
 

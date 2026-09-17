@@ -15,9 +15,9 @@ const RAM_SIZE_ADDR: usize = 0x0149;
 
 #[derive(Debug)]
 pub struct Header {
-    pub title: String,
+    pub _title: String,
     pub mbc_type: MbcType,
-    pub rom_size: RomSize,
+    pub _rom_size: RomSize,
     pub ram_size: RamSize,
 }
 
@@ -27,18 +27,18 @@ impl Header {
             return Err("ROM file too small for a valid header".into());
         }
 
-        let title = String::from_utf8_lossy(&data[TITLE_ADDR_START..=TITLE_ADDR_END])
+        let _title = String::from_utf8_lossy(&data[TITLE_ADDR_START..=TITLE_ADDR_END])
             .trim_matches('\0')
             .to_string();
 
         let mbc_type = MbcType::from(data[MBC_TYPE_ADDR]);
-        let rom_size = RomSize::from(data[ROM_SIZE_ADDR]);
+        let _rom_size = RomSize::from(data[ROM_SIZE_ADDR]);
         let ram_size = RamSize::from(data[RAM_SIZE_ADDR]);
 
         Ok(Self {
-            title,
+            _title,
             mbc_type,
-            rom_size,
+            _rom_size,
             ram_size,
         })
     }
