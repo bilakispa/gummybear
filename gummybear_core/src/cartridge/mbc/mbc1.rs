@@ -32,10 +32,10 @@ pub struct Mbc1 {
 }
 
 impl Mbc1 {
-    pub fn new(data: &[u8], ram_size: usize) -> Self {
+    pub fn new(data: &[u8], ram_size: usize, save_data: Option<Vec<u8>>) -> Self {
         Self {
             rom: Rom::new(data),
-            ram: Ram::new(ram_size),
+            ram: Ram::new(ram_size, save_data),
             rom_bank: DEFAULT_BANK,
             bank_select: BankSelect::default(),
             bank_mode: BankMode::default(),
@@ -82,6 +82,10 @@ impl Mbc1 {
             }
             _ => {}
         }
+    }
+
+    pub fn take_save_data(&mut self, force: bool) -> Option<&[u8]> {
+        self.ram.take_save_data(force)
     }
 
     fn rom_bank0_index(&self) -> usize {

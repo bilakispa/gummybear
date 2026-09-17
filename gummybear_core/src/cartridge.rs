@@ -23,14 +23,14 @@ pub struct Cartridge {
 }
 
 impl Cartridge {
-    pub fn load(&mut self, data: &[u8]) -> Result<&Header, String> {
+    pub fn load(&mut self, data: &[u8], save_data: Option<Vec<u8>>) -> Result<&Header, String> {
         if data.len() < MINIMUM_ROM_SIZE {
             return Err("Cartridge ROM size too small.".into());
         }
 
         let header = Header::new(data)?;
 
-        self.mbc = Some(Mbc::new(&header, data));
+        self.mbc = Some(Mbc::new(&header, data, save_data));
 
         Ok(self.header.insert(header))
     }
@@ -45,5 +45,9 @@ impl Cartridge {
         if let Some(mbc) = &mut self.mbc {
             mbc.write_byte(address, value);
         }
+    }
+
+    pub fn take_save_data(&mut self, force: bool) -> Option<&[u8]> {
+        self.mbc.as_mut()?.take_save_data(force)
     }
 }

@@ -13,13 +13,13 @@ pub enum Mbc {
 }
 
 impl Mbc {
-    pub fn new(header: &Header, data: &[u8]) -> Self {
+    pub fn new(header: &Header, data: &[u8], save_data: Option<Vec<u8>>) -> Self {
         let ram_size = header.ram_size.into();
 
         match header.mbc_type {
             MbcType::RomOnly => Mbc::RomOnly(RomOnly::new(data)),
             MbcType::Mbc1 | MbcType::Mbc1Ram | MbcType::Mbc1RamBattery => {
-                Mbc::Mbc1(Mbc1::new(data, ram_size))
+                Mbc::Mbc1(Mbc1::new(data, ram_size, save_data))
             }
             MbcType::Unsupported(code) => {
                 warn!(
@@ -42,6 +42,13 @@ impl Mbc {
         match self {
             Mbc::RomOnly(mbc) => mbc.write_byte(address, value),
             Mbc::Mbc1(mbc) => mbc.write_byte(address, value),
+        }
+    }
+
+    pub fn take_save_data(&mut self, force: bool) -> Option<&[u8]> {
+        match self {
+            Mbc::Mbc1(mbc) => mbc.take_save_data(force),
+            Mbc::RomOnly(_) => None,
         }
     }
 }
