@@ -3,6 +3,7 @@ mod audio;
 mod display;
 mod file;
 mod input;
+mod save_manager;
 
 use args::Args;
 use log::{debug, error};
@@ -12,6 +13,7 @@ use audio::Audio;
 use display::Display;
 use gummybear_core::Core;
 use input::Input;
+use save_manager::SaveManager;
 
 pub enum AppAction {
     Quit,
@@ -32,10 +34,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         e
     })?;
 
+    let save_manager = SaveManager::new(&args.rom);
+    let save_data = save_manager.load();
+
     let mut core = Core::default();
 
     core.load_boot_rom(boot_rom);
-    core.load_cartridge(cartridge_rom);
+    core.load_cartridge(cartridge_rom, save_data);
 
     let sdl_context = sdl2::init().map_err(|e| e.to_string())?;
 
@@ -43,12 +48,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut display = Display::new(&sdl_context, args.display)?;
     let mut audio = Audio::new(&sdl_context, args.audio)?;
 
-    run(&mut core, &mut input, &mut display, &mut audio)?;
+    run(
+        &save_manager,
+        &mut core,
+        &mut input,
+        &mut display,
+        &mut audio,
+    )?;
 
     Ok(())
 }
 
 fn run(
+    save_manager: &SaveManager,
     core: &mut Core,
     input: &mut Input,
     display: &mut Display,
@@ -69,6 +81,8 @@ fn run(
 
         let (framebuffer, audio_samples) = core.run_frame();
 
+        save_manager.save(core.take_save_data(false));
+
         display.render_frame(&framebuffer, core.is_lcd_enabled())?;
         audio.play_samples(audio_samples)?;
 
@@ -78,6 +92,8 @@ fn run(
 
         current_frame += 1;
     }
+
+    save_manager.save(core.take_save_data(true));
 
     Ok(())
 }

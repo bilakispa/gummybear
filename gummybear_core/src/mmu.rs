@@ -7,7 +7,7 @@ use std::{cell::RefCell, rc::Rc};
 use crate::{
     apu::{Apu, APU_ADDR_END, APU_ADDR_START},
     boot_rom::{BootRom, BOOT_ROM_ADDR_END, BOOT_ROM_ADDR_START, BOOT_ROM_DISABLE_ADDR},
-    cartridge::{Cartridge, BANK0_ADDR_END, BANK0_ADDR_START, BANKN_ADDR_END, BANKN_ADDR_START},
+    cartridge::{Cartridge, ERAM_ADDR_END, ERAM_ADDR_START, ROM_ADDR_END, ROM_ADDR_START},
     dma::{Dma, DMA_ADDR},
     interrupts::{Interrupts, INTERRUPT_ENABLE_ADDR, INTERRUPT_FLAG_ADDR},
     joypad::{Joypad, JOYPAD_ADDR},
@@ -71,11 +71,8 @@ impl Mmu {
                 self.boot_rom.borrow().read_byte(address)
             }
             BOOT_ROM_DISABLE_ADDR => UNUSED_BYTE,
-            BANK0_ADDR_START..=BANK0_ADDR_END => {
-                self.cartridge.borrow().bank0[address - BANK0_ADDR_START]
-            }
-            BANKN_ADDR_START..=BANKN_ADDR_END => {
-                self.cartridge.borrow().bankn[address - BANKN_ADDR_START]
+            ROM_ADDR_START..=ROM_ADDR_END | ERAM_ADDR_START..=ERAM_ADDR_END => {
+                self.cartridge.borrow().read_byte(address)
             }
             DMA_ADDR => self.dma.borrow().read_byte(),
             VRAM_ADDR_START..=VRAM_ADDR_END
@@ -113,6 +110,9 @@ impl Mmu {
                 if value != 0 {
                     self.boot_rom.borrow_mut().disable();
                 }
+            }
+            ROM_ADDR_START..=ROM_ADDR_END | ERAM_ADDR_START..=ERAM_ADDR_END => {
+                self.cartridge.borrow_mut().write_byte(address, value);
             }
             DMA_ADDR => self.dma.borrow_mut().write_byte(value),
             VRAM_ADDR_START..=VRAM_ADDR_END

@@ -1,38 +1,53 @@
-pub const BANK0_ADDR_START: usize = 0x0000;
-pub const BANK0_ADDR_END: usize = 0x3FFF;
-pub const BANK0_SIZE: usize = BANK0_ADDR_END - BANK0_ADDR_START + 1;
+mod header;
+mod mbc;
+mod ram;
+mod rom;
 
-pub const BANKN_ADDR_START: usize = 0x4000;
-pub const BANKN_ADDR_END: usize = 0x7FFF;
-pub const BANKN_SIZE: usize = BANKN_ADDR_END - BANKN_ADDR_START + 1;
+use header::Header;
+use mbc::Mbc;
 
+use crate::UNUSED_BYTE;
+
+pub const ROM_ADDR_START: usize = 0x0000;
+pub const ROM_ADDR_END: usize = 0x7FFF;
+
+pub const ERAM_ADDR_START: usize = 0xA000;
+pub const ERAM_ADDR_END: usize = 0xBFFF;
+
+const MINIMUM_ROM_SIZE: usize = 0x8000;
+
+#[derive(Default)]
 pub struct Cartridge {
-    pub bank0: [u8; BANK0_SIZE],
-    pub bankn: [u8; BANKN_SIZE],
+    pub header: Option<Header>,
+    pub mbc: Option<Mbc>,
 }
 
 impl Cartridge {
-    pub fn load(&mut self, data: &[u8]) -> Result<(), String> {
-        if data.len() < self.bank0.len() {
-            return Err("Wrong file size of cartridge rom".into());
+    pub fn load(&mut self, data: &[u8], save_data: Option<Vec<u8>>) -> Result<&Header, String> {
+        if data.len() < MINIMUM_ROM_SIZE {
+            return Err("Cartridge ROM size too small.".into());
         }
 
-        self.bank0.copy_from_slice(&data[0..BANK0_SIZE]);
+        let header = Header::new(data)?;
 
-        if data.len() > BANK0_SIZE {
-            self.bankn
-                .copy_from_slice(&data[BANK0_SIZE..BANK0_SIZE + BANKN_SIZE]);
-        }
+        self.mbc = Some(Mbc::new(&header, data, save_data));
 
-        Ok(())
+        Ok(self.header.insert(header))
     }
-}
 
-impl Default for Cartridge {
-    fn default() -> Self {
-        Self {
-            bank0: [0; BANK0_SIZE],
-            bankn: [0; BANKN_SIZE],
+    pub fn read_byte(&self, address: usize) -> u8 {
+        self.mbc
+            .as_ref()
+            .map_or(UNUSED_BYTE, |mbc| mbc.read_byte(address))
+    }
+
+    pub fn write_byte(&mut self, address: usize, value: u8) {
+        if let Some(mbc) = &mut self.mbc {
+            mbc.write_byte(address, value);
         }
+    }
+
+    pub fn take_save_data(&mut self, force: bool) -> Option<&[u8]> {
+        self.mbc.as_mut()?.take_save_data(force)
     }
 }

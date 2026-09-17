@@ -88,11 +88,27 @@ impl Core {
         }
     }
 
-    pub fn load_cartridge(&mut self, data: Vec<u8>) {
-        match self.cartridge.borrow_mut().load(&data) {
-            Ok(_) => info!("Cartridge loaded"),
+    pub fn load_cartridge(&mut self, data: Vec<u8>, save_data: Option<Vec<u8>>) {
+        let save_data_status = if save_data.is_some() {
+            "Loaded"
+        } else {
+            "None"
+        };
+
+        match self.cartridge.borrow_mut().load(&data, save_data) {
+            Ok(header) => info!(
+                "Cartridge loaded: {:?}, Save data: {}",
+                header, save_data_status
+            ),
             Err(e) => error!("Failed to load cartridge: {}", e),
         }
+    }
+
+    pub fn take_save_data(&mut self, force: bool) -> Option<Vec<u8>> {
+        self.cartridge
+            .borrow_mut()
+            .take_save_data(force)
+            .map(|data| data.to_vec())
     }
 
     pub fn press_joypad_button(&mut self, button: JoypadButton) {
