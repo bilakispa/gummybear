@@ -8,6 +8,7 @@ mod interrupts;
 mod joypad;
 mod mmu;
 mod ppu;
+mod serial;
 mod timer;
 mod utils;
 
@@ -24,6 +25,7 @@ use interrupts::Interrupts;
 use joypad::Joypad;
 use mmu::Mmu;
 use ppu::{renderer::Framebuffer, Ppu};
+use serial::Serial;
 use timer::Timer;
 
 pub use apu::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
@@ -48,6 +50,7 @@ pub struct Core {
     joypad: Rc<RefCell<Joypad>>,
     ppu: Rc<RefCell<Ppu>>,
     timer: Rc<RefCell<Timer>>,
+    serial: Rc<RefCell<Serial>>,
     cpu: Cpu,
     mmu: Mmu,
 }
@@ -62,6 +65,7 @@ impl Default for Core {
         let joypad = Rc::new(RefCell::new(Joypad::default()));
         let ppu = Rc::new(RefCell::new(Ppu::default()));
         let timer = Rc::new(RefCell::new(Timer::default()));
+        let serial = Rc::new(RefCell::new(Serial::default()));
 
         Self {
             apu: apu.clone(),
@@ -72,9 +76,10 @@ impl Default for Core {
             joypad: joypad.clone(),
             ppu: ppu.clone(),
             timer: timer.clone(),
+            serial: serial.clone(),
             cpu: Cpu::default(),
             mmu: Mmu::new(
-                apu, boot_rom, cartridge, dma, interrupts, joypad, ppu, timer,
+                apu, boot_rom, cartridge, dma, interrupts, joypad, ppu, timer, serial,
             ),
         }
     }
@@ -139,9 +144,11 @@ impl Core {
             let mut apu = self.apu.borrow_mut();
             let mut timer = self.timer.borrow_mut();
             let mut joypad = self.joypad.borrow_mut();
+            let mut serial = self.serial.borrow_mut();
 
             ppu.step(cpu_cycles);
             apu.step(cpu_cycles);
+            serial.step(cpu_cycles);
 
             if !self.cpu.stopped {
                 timer.step(cpu_cycles);
@@ -152,6 +159,7 @@ impl Core {
             pending_interrupts |= ppu.interrupt_queue.flush();
             pending_interrupts |= timer.interrupt_queue.flush();
             pending_interrupts |= joypad.interrupt_queue.flush();
+            pending_interrupts |= serial.interrupt_queue.flush();
 
             interrupts.request(pending_interrupts);
 

@@ -15,6 +15,7 @@ use crate::{
         Ppu, OAM_ADDR_END, OAM_ADDR_START, PPU_IO_ADDR_END, PPU_IO_ADDR_START, VRAM_ADDR_END,
         VRAM_ADDR_START,
     },
+    serial::{Serial, SERIAL_ADDR_END, SERIAL_ADDR_START},
     timer::{Timer, TIMER_ADDR_END, TIMER_ADDR_START},
     UNUSED_BYTE,
 };
@@ -33,6 +34,7 @@ pub struct Mmu {
     joypad: Rc<RefCell<Joypad>>,
     ppu: Rc<RefCell<Ppu>>,
     timer: Rc<RefCell<Timer>>,
+    serial: Rc<RefCell<Serial>>,
     wram: Wram,
     hram: Hram,
 }
@@ -48,6 +50,7 @@ impl Mmu {
         joypad: Rc<RefCell<Joypad>>,
         ppu: Rc<RefCell<Ppu>>,
         timer: Rc<RefCell<Timer>>,
+        serial: Rc<RefCell<Serial>>,
     ) -> Self {
         Self {
             apu,
@@ -58,6 +61,7 @@ impl Mmu {
             joypad,
             ppu,
             timer,
+            serial,
             wram: Wram::default(),
             hram: Hram::default(),
         }
@@ -89,6 +93,7 @@ impl Mmu {
                 }
             }
             JOYPAD_ADDR => self.joypad.borrow().read_byte(),
+            SERIAL_ADDR_START..=SERIAL_ADDR_END => self.serial.borrow().read_byte(address),
             TIMER_ADDR_START..=TIMER_ADDR_END => self.timer.borrow().read_byte(address),
             INTERRUPT_FLAG_ADDR | INTERRUPT_ENABLE_ADDR => {
                 self.interrupts.borrow().read_byte(address)
@@ -127,6 +132,9 @@ impl Mmu {
                 // Ignore writes
             }
             JOYPAD_ADDR => self.joypad.borrow_mut().write_byte(value),
+            SERIAL_ADDR_START..=SERIAL_ADDR_END => {
+                self.serial.borrow_mut().write_byte(address, value)
+            }
             TIMER_ADDR_START..=TIMER_ADDR_END => self.timer.borrow_mut().write_byte(address, value),
             INTERRUPT_FLAG_ADDR | INTERRUPT_ENABLE_ADDR => {
                 self.interrupts.borrow_mut().write_byte(address, value)
