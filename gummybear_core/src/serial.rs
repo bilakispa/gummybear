@@ -57,4 +57,9 @@ impl Serial {
             self.interrupt_queue.raise(InterruptSource::Serial);
         }
     }
+
+    pub fn skip_boot_sequence(&mut self) {
+        self.transfer_data = 0x00;
+        self.transfer_control = 0x7E.into();
+    }
 }

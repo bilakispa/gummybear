@@ -93,6 +93,16 @@ impl Core {
         }
     }
 
+    pub fn skip_boot_rom(&mut self) {
+        self.cpu.skip_boot_sequence();
+        self.boot_rom.borrow_mut().skip_boot_sequence();
+        self.timer.borrow_mut().skip_boot_sequence();
+        self.apu.borrow_mut().skip_boot_sequence();
+        self.ppu.borrow_mut().skip_boot_sequence();
+        self.interrupts.borrow_mut().skip_boot_sequence();
+        self.serial.borrow_mut().skip_boot_sequence();
+    }
+
     pub fn load_cartridge(&mut self, data: Vec<u8>, save_data: Option<Vec<u8>>) {
         let save_data_status = if save_data.is_some() {
             "Loaded"

@@ -88,4 +88,11 @@ impl Timer {
             }
         }
     }
+
+    pub fn skip_boot_sequence(&mut self) {
+        self.div.clock = 0xAB00;
+        self.counter.tima = 0x00;
+        self.counter.tma = 0x00;
+        self.tac = 0xF8.into();
+    }
 }

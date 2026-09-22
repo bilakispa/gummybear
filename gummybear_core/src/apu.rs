@@ -138,6 +138,14 @@ impl Apu {
         }
     }
 
+    pub fn skip_boot_sequence(&mut self) {
+        self.audio_channels.skip_boot_sequence();
+
+        self.master_volume = 0x77.into();
+        self.sound_panning = 0xF3.into();
+        self.sound_status.write_byte(0xF1);
+    }
+
     fn mix_sample(&mut self) -> (f32, f32) {
         let channel_outputs = self.audio_channels.amplitudes();
 
