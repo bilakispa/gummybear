@@ -18,7 +18,9 @@ use lcd_status::{
 use renderer::{Renderer, SCREEN_HEIGHT};
 
 pub use oam::{Oam, OAM_ADDR_END, OAM_ADDR_START};
-pub use vram::{Vram, VRAM_ADDR_END, VRAM_ADDR_START};
+pub use vram::{
+    Vram, MAP_SIZE as TILE_MAP_SIZE, MAP_WIDTH as TILE_MAP_WIDTH, VRAM_ADDR_END, VRAM_ADDR_START,
+};
 
 const LCDC_ADDR: usize = 0xFF40;
 const STAT_ADDR: usize = 0xFF41;
@@ -115,6 +117,11 @@ impl Ppu {
         self.renderer.obp1 = 0xFF.into();
         self.renderer.wy = 0x00;
         self.renderer.wx = 0x00;
+    }
+
+    pub fn background_tile_map(&self) -> &[u8] {
+        let index = self.lcdc.background_tilemap as u8;
+        self.vram.tile_map(index)
     }
 
     fn read_io(&self, address: usize) -> u8 {

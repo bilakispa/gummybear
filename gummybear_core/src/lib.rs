@@ -30,7 +30,10 @@ use timer::Timer;
 
 pub use apu::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
 pub use joypad::{ActionButton, DirectionalButton, JoypadButton};
-pub use ppu::renderer::{COLOR_MASK, SCREEN_HEIGHT, SCREEN_WIDTH};
+pub use ppu::{
+    renderer::{COLOR_MASK, SCREEN_HEIGHT, SCREEN_WIDTH, TILE_SIZE},
+    TILE_MAP_SIZE, TILE_MAP_WIDTH,
+};
 pub use serial::{SerialDevice, StringDevice};
 
 const FRAME_PER_SECOND: usize = 60;
@@ -137,6 +140,17 @@ impl Core {
 
     pub fn is_lcd_enabled(&self) -> bool {
         self.ppu.borrow().lcdc.lcd_enabled
+    }
+
+    pub fn background_tile_map(&self) -> [u8; TILE_MAP_SIZE] {
+        let mut bg_tile_map = [0u8; TILE_MAP_SIZE];
+        bg_tile_map.copy_from_slice(self.ppu.borrow().background_tile_map());
+        bg_tile_map
+    }
+
+    pub fn background_scroll(&self) -> (u8, u8) {
+        let ppu = self.ppu.borrow();
+        (ppu.renderer.scy, ppu.renderer.scx)
     }
 
     pub fn attach_serial_device(&mut self, device: Box<dyn SerialDevice>) {

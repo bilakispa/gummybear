@@ -1,15 +1,16 @@
+pub const VRAM_ADDR_START: usize = 0x8000;
+pub const VRAM_ADDR_END: usize = 0x9FFF;
+
 pub const BYTES_PER_TILE: usize = 16;
 pub const TILE_COUNT: usize = 384;
 pub const TILE_DATA_SIZE: usize = BYTES_PER_TILE * TILE_COUNT;
 
 const MAP_COUNT: usize = 2;
-const MAP_WIDTH: usize = 32;
-const MAP_SIZE: usize = MAP_WIDTH * MAP_WIDTH;
 const TILE_MAPS_SIZE: usize = MAP_COUNT * MAP_SIZE;
 const TILE_INDEX_SIGNED_OFFSET: i16 = 0x100;
 
-pub const VRAM_ADDR_START: usize = 0x8000;
-pub const VRAM_ADDR_END: usize = 0x9FFF;
+pub const MAP_WIDTH: usize = 32;
+pub const MAP_SIZE: usize = MAP_WIDTH * MAP_WIDTH;
 
 pub struct Vram {
     tile_data: [u8; TILE_DATA_SIZE],
@@ -69,6 +70,11 @@ impl Vram {
         };
 
         tile_index as u16
+    }
+
+    pub fn tile_map(&self, index: u8) -> &[u8] {
+        let offset = if index == 0 { 0 } else { MAP_SIZE };
+        &self.tile_maps[offset..offset + MAP_SIZE]
     }
 
     #[inline]
