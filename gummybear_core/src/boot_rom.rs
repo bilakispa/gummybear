@@ -44,6 +44,10 @@ impl BootRom {
         Ok(())
     }
 
+    pub fn skip_boot_sequence(&mut self) {
+        self.enabled = false;
+    }
+
     #[inline]
     fn normalize(&self, address: usize) -> usize {
         address - BOOT_ROM_ADDR_START

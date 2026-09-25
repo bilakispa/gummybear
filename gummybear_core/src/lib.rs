@@ -30,7 +30,11 @@ use timer::Timer;
 
 pub use apu::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
 pub use joypad::{ActionButton, DirectionalButton, JoypadButton};
-pub use ppu::renderer::{COLOR_MASK, SCREEN_HEIGHT, SCREEN_WIDTH};
+pub use ppu::{
+    renderer::{COLOR_MASK, SCREEN_HEIGHT, SCREEN_WIDTH, TILE_SIZE},
+    TILE_MAP_SIZE, TILE_MAP_WIDTH,
+};
+pub use serial::{SerialDevice, StringDevice};
 
 const FRAME_PER_SECOND: usize = 60;
 const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;
@@ -93,6 +97,16 @@ impl Core {
         }
     }
 
+    pub fn skip_boot_rom(&mut self) {
+        self.cpu.skip_boot_sequence();
+        self.boot_rom.borrow_mut().skip_boot_sequence();
+        self.timer.borrow_mut().skip_boot_sequence();
+        self.apu.borrow_mut().skip_boot_sequence();
+        self.ppu.borrow_mut().skip_boot_sequence();
+        self.interrupts.borrow_mut().skip_boot_sequence();
+        self.serial.borrow_mut().skip_boot_sequence();
+    }
+
     pub fn load_cartridge(&mut self, data: Vec<u8>, save_data: Option<Vec<u8>>) {
         let save_data_status = if save_data.is_some() {
             "Loaded"
@@ -126,6 +140,28 @@ impl Core {
 
     pub fn is_lcd_enabled(&self) -> bool {
         self.ppu.borrow().lcdc.lcd_enabled
+    }
+
+    pub fn background_tile_map(&self) -> [u8; TILE_MAP_SIZE] {
+        let mut bg_tile_map = [0u8; TILE_MAP_SIZE];
+        bg_tile_map.copy_from_slice(self.ppu.borrow().background_tile_map());
+        bg_tile_map
+    }
+
+    pub fn background_scroll(&self) -> (u8, u8) {
+        let ppu = self.ppu.borrow();
+        (ppu.renderer.scy, ppu.renderer.scx)
+    }
+
+    pub fn attach_serial_device(&mut self, device: Box<dyn SerialDevice>) {
+        self.serial.borrow_mut().attach_device(device);
+    }
+
+    pub fn take_serial_output(&mut self) -> String {
+        self.serial
+            .borrow_mut()
+            .take_string_output()
+            .unwrap_or_default()
     }
 
     pub fn run_frame(&mut self) -> (Framebuffer, Vec<f32>) {

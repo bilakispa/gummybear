@@ -14,3 +14,15 @@ pub struct Cpu {
     pub halt_bug: bool,
     pub stopped: bool,
 }
+
+impl Cpu {
+    pub fn skip_boot_sequence(&mut self) {
+        self.registers.pc = 0x0100;
+        self.registers.sp = 0xFFFE;
+
+        self.registers.af = 0x01B0.into();
+        self.registers.bc = 0x0013.into();
+        self.registers.de = 0x00D8.into();
+        self.registers.hl = 0x014D.into();
+    }
+}

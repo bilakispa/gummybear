@@ -1,10 +1,14 @@
+mod serial_device;
 mod transfer_control;
 
 use crate::{
     interrupts::{InterruptQueue, InterruptSource},
     UNUSED_BYTE,
 };
+use serial_device::NullDevice;
 use transfer_control::TransferControl;
+
+pub use serial_device::{SerialDevice, StringDevice};
 
 const SB_ADDRESS: usize = 0xFF01;
 const SC_ADDRESS: usize = 0xFF02;
@@ -16,12 +20,24 @@ const SERIAL_CYCLES_PER_BIT: u16 = 512;
 const BITS_PER_TRANSFER: u16 = 8;
 const TRANSFER_CYCLES: u16 = SERIAL_CYCLES_PER_BIT * BITS_PER_TRANSFER;
 
-#[derive(Default)]
 pub struct Serial {
     pub interrupt_queue: InterruptQueue,
     clock: u16,
     transfer_data: u8,
     transfer_control: TransferControl,
+    device: Box<dyn SerialDevice>,
+}
+
+impl Default for Serial {
+    fn default() -> Self {
+        Self {
+            interrupt_queue: InterruptQueue::default(),
+            clock: 0,
+            transfer_data: 0,
+            transfer_control: TransferControl::default(),
+            device: Box::new(NullDevice),
+        }
+    }
 }
 
 impl Serial {
@@ -36,7 +52,14 @@ impl Serial {
     pub fn write_byte(&mut self, address: usize, value: u8) {
         match address {
             SB_ADDRESS => self.transfer_data = value,
-            SC_ADDRESS => self.transfer_control = value.into(),
+            SC_ADDRESS => {
+                let prev_tranfer_requested = self.transfer_control.requested;
+                self.transfer_control = value.into();
+
+                if !prev_tranfer_requested && self.transfer_control.requested {
+                    self.device.send_byte(self.transfer_data);
+                }
+            }
             _ => {}
         }
     }
@@ -56,5 +79,21 @@ impl Serial {
 
             self.interrupt_queue.raise(InterruptSource::Serial);
         }
+    }
+
+    pub fn skip_boot_sequence(&mut self) {
+        self.transfer_data = 0x00;
+        self.transfer_control = 0x7E.into();
+    }
+
+    pub fn attach_device(&mut self, device: Box<dyn SerialDevice>) {
+        self.device = device;
+    }
+
+    pub fn take_string_output(&mut self) -> Option<String> {
+        self.device
+            .as_any()
+            .downcast_mut::<StringDevice>()
+            .map(|device| device.take())
     }
 }

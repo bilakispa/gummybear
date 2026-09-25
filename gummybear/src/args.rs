@@ -16,7 +16,7 @@ pub use display_args::DisplayArgs;
 )]
 pub struct Args {
     #[arg(short, long, value_name = "FILE")]
-    pub bios: PathBuf,
+    pub bios: Option<PathBuf>,
 
     #[arg(short, long, value_name = "FILE")]
     pub rom: PathBuf,

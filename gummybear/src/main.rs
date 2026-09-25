@@ -6,7 +6,7 @@ mod input;
 mod save_manager;
 
 use args::Args;
-use log::{debug, error};
+use log::{debug, error, info};
 use std::time::Duration;
 
 use audio::Audio;
@@ -24,10 +24,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let args = Args::parse();
 
-    let boot_rom = file::load_file(&args.bios).map_err(|e| {
-        error!("Failed to load BIOS '{}': {}", args.bios.display(), e);
-        e
-    })?;
+    let mut core = Core::default();
+
+    if let Some(bios_path) = &args.bios {
+        let boot_rom = file::load_file(bios_path).map_err(|e| {
+            error!("Failed to load BIOS '{}': {}", bios_path.display(), e);
+            e
+        })?;
+
+        core.load_boot_rom(boot_rom);
+    } else {
+        info!("No boot rom provided, skipping boot sequence.");
+        core.skip_boot_rom();
+    }
 
     let cartridge_rom = file::load_file(&args.rom).map_err(|e| {
         error!("Failed to load ROM '{}': {}", args.rom.display(), e);
@@ -37,9 +46,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let save_manager = SaveManager::new(&args.rom);
     let save_data = save_manager.load();
 
-    let mut core = Core::default();
-
-    core.load_boot_rom(boot_rom);
     core.load_cartridge(cartridge_rom, save_data);
 
     let sdl_context = sdl2::init().map_err(|e| e.to_string())?;

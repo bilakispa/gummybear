@@ -77,6 +77,11 @@ impl Interrupts {
         None
     }
 
+    pub fn skip_boot_sequence(&mut self) {
+        self.enable = 0x00;
+        self.flag = 0xE1;
+    }
+
     fn pending(&self) -> u8 {
         self.enable & self.flag
     }

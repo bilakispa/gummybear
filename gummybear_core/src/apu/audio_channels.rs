@@ -146,4 +146,28 @@ impl AudioChannels {
             Rc::clone(&self.channel_4.enabled),
         )
     }
+
+    pub fn skip_boot_sequence(&mut self) {
+        self.channel_1.write_byte(0, 0x80);
+        self.channel_1.write_byte(1, 0xBF);
+        self.channel_1.write_byte(3, 0xFF);
+        self.channel_1.write_byte(4, 0xBF);
+        self.channel_1.write_byte(2, 0xF3); // after setting NR14 to avoid triggering a note
+
+        self.channel_2.write_byte(1, 0x3F);
+        self.channel_2.write_byte(2, 0x00);
+        self.channel_2.write_byte(3, 0xFF);
+        self.channel_2.write_byte(4, 0xBF);
+
+        self.channel_3.write_byte(0, 0x7F);
+        self.channel_3.write_byte(1, 0xFF);
+        self.channel_3.write_byte(2, 0x9F);
+        self.channel_3.write_byte(3, 0xFF);
+        self.channel_3.write_byte(4, 0xBF);
+
+        self.channel_4.write_byte(1, 0xFF);
+        self.channel_4.write_byte(2, 0x00);
+        self.channel_4.write_byte(3, 0x00);
+        self.channel_4.write_byte(4, 0xBF);
+    }
 }

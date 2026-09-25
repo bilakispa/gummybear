@@ -18,7 +18,9 @@ use lcd_status::{
 use renderer::{Renderer, SCREEN_HEIGHT};
 
 pub use oam::{Oam, OAM_ADDR_END, OAM_ADDR_START};
-pub use vram::{Vram, VRAM_ADDR_END, VRAM_ADDR_START};
+pub use vram::{
+    Vram, MAP_SIZE as TILE_MAP_SIZE, MAP_WIDTH as TILE_MAP_WIDTH, VRAM_ADDR_END, VRAM_ADDR_START,
+};
 
 const LCDC_ADDR: usize = 0xFF40;
 const STAT_ADDR: usize = 0xFF41;
@@ -81,6 +83,47 @@ impl Ppu {
         }
     }
 
+    pub fn step(&mut self, cpu_cycles: u16) {
+        if !self.lcdc.lcd_enabled {
+            return;
+        }
+
+        self.clock += cpu_cycles;
+
+        while self.clock > 0 {
+            let event_occurred = match self.stat.ppu_mode {
+                PPUMode::HBlank => self.handle_event(HBLANK_CYCLES, |ppu| ppu.handle_h_blank()),
+                PPUMode::VBlank => self.handle_event(VBLANK_CYCLES, |ppu| ppu.handle_v_blank()),
+                PPUMode::OAMSearch => self.handle_event(OAM_CYCLES, |ppu| ppu.handle_oam_search()),
+                PPUMode::Drawing => self.handle_event(DRAWING_CYCLES, |ppu| ppu.handle_drawing()),
+            };
+
+            if !event_occurred {
+                break;
+            }
+        }
+    }
+
+    pub fn skip_boot_sequence(&mut self) {
+        self.clock = 0;
+        self.lcdc = 0x91.into();
+        self.stat.write_byte(0x85);
+        self.renderer.scy = 0x00;
+        self.renderer.scx = 0x00;
+        self.ly = 0x00;
+        self.lyc = 0x00;
+        self.renderer.bgp = 0xFC.into();
+        self.renderer.obp0 = 0xFF.into();
+        self.renderer.obp1 = 0xFF.into();
+        self.renderer.wy = 0x00;
+        self.renderer.wx = 0x00;
+    }
+
+    pub fn background_tile_map(&self) -> &[u8] {
+        let index = self.lcdc.background_tilemap as u8;
+        self.vram.tile_map(index)
+    }
+
     fn read_io(&self, address: usize) -> u8 {
         match address {
             LCDC_ADDR => self.lcdc.into(),
@@ -140,27 +183,6 @@ impl Ppu {
                     "Cannot write to address: 0x{:04x} value: 0x{:x}",
                     address, value
                 );
-            }
-        }
-    }
-
-    pub fn step(&mut self, cpu_cycles: u16) {
-        if !self.lcdc.lcd_enabled {
-            return;
-        }
-
-        self.clock += cpu_cycles;
-
-        while self.clock > 0 {
-            let event_occurred = match self.stat.ppu_mode {
-                PPUMode::HBlank => self.handle_event(HBLANK_CYCLES, |ppu| ppu.handle_h_blank()),
-                PPUMode::VBlank => self.handle_event(VBLANK_CYCLES, |ppu| ppu.handle_v_blank()),
-                PPUMode::OAMSearch => self.handle_event(OAM_CYCLES, |ppu| ppu.handle_oam_search()),
-                PPUMode::Drawing => self.handle_event(DRAWING_CYCLES, |ppu| ppu.handle_drawing()),
-            };
-
-            if !event_occurred {
-                break;
             }
         }
     }
