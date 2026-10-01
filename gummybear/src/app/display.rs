@@ -1,4 +1,3 @@
-mod palette_type;
 mod screen_palette;
 
 use sdl2::{
@@ -13,8 +12,6 @@ use gummybear_core::{SCREEN_HEIGHT, SCREEN_WIDTH};
 use crate::args::DisplayArgs;
 use screen_palette::ScreenPalette;
 
-pub use palette_type::PaletteType;
-
 const BYTES_PER_PIXEL: usize = 3;
 
 pub struct Display {
@@ -24,7 +21,7 @@ pub struct Display {
 }
 
 impl Display {
-    pub fn new(sdl_context: &Sdl, display_args: DisplayArgs) -> Result<Self, String> {
+    pub fn new(sdl_context: &Sdl, display_args: &DisplayArgs) -> Result<Self, String> {
         let scaled_width = SCREEN_WIDTH as u32 * display_args.scale;
         let scaled_height = SCREEN_HEIGHT as u32 * display_args.scale;
 

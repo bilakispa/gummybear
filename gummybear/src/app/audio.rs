@@ -15,7 +15,7 @@ pub struct Audio {
 }
 
 impl Audio {
-    pub fn new(sdl_context: &Sdl, audio_args: AudioArgs) -> Result<Self, String> {
+    pub fn new(sdl_context: &Sdl, audio_args: &AudioArgs) -> Result<Self, String> {
         let audio_subsystem = sdl_context.audio()?;
 
         let desired_spec = AudioSpecDesired {

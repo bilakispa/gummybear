@@ -5,7 +5,7 @@ use clap::Parser;
 use std::path::PathBuf;
 
 pub use audio_args::AudioArgs;
-pub use display_args::DisplayArgs;
+pub use display_args::{DisplayArgs, PaletteType};
 
 #[derive(Parser, Debug)]
 #[command(

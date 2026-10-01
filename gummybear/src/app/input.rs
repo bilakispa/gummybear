@@ -2,7 +2,7 @@ use sdl2::{event::Event, keyboard::Keycode, EventPump, Sdl};
 
 use gummybear_core::{ActionButton, Core, DirectionalButton, JoypadButton};
 
-use crate::AppAction;
+use super::AppAction;
 
 pub struct Input {
     event_pump: EventPump,
