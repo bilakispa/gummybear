@@ -69,10 +69,6 @@ impl App {
         let mut current_frame: u64 = 0;
 
         'running: loop {
-            if current_frame.is_multiple_of(60) {
-                debug!("Running frame: {}", current_frame);
-            }
-
             if let Some(action) = self.input.poll(&mut self.core) {
                 match action {
                     AppAction::Quit => break 'running,
