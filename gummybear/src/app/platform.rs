@@ -1,0 +1,91 @@
+mod audio;
+mod display;
+mod input;
+mod layout;
+mod ui;
+
+use sdl2::{event::Event, Sdl};
+use std::error::Error;
+
+use gummybear_core::Core;
+
+use crate::{
+    app::{AppAction, AppState},
+    args::Args,
+};
+use audio::Audio;
+use display::Display;
+use input::Input;
+use layout::Layout;
+use ui::Ui;
+
+pub struct Platform {
+    pub display: Display,
+    pub ui: Option<Ui>,
+    pub audio: Audio,
+    pub input: Input,
+}
+
+impl Platform {
+    pub fn new(sdl_context: &Sdl, args: &Args) -> Result<Self, Box<dyn Error + Send + Sync>> {
+        let layout = if args.no_ui {
+            Layout::without_ui(args.display.scale)
+        } else {
+            Layout::with_ui(args.display.scale)
+        };
+        let (window_width, window_height) = layout.window_size;
+
+        let video = sdl_context.video().map_err(|e| e.to_string())?;
+        let window = video
+            .window("GummyBear", window_width, window_height)
+            .position_centered()
+            .build()
+            .map_err(|e| e.to_string())?;
+
+        let display = Display::new(window, &args.display, layout.game_rect)?;
+        let ui = if args.no_ui {
+            None
+        } else {
+            Some(Ui::new(&display))
+        };
+
+        let audio_subsystem = sdl_context.audio()?;
+        let audio = Audio::new(audio_subsystem, &args.audio)?;
+
+        let event_pump = sdl_context.event_pump().map_err(|e| e.to_string())?;
+        let input = Input::new(event_pump);
+
+        Ok(Self {
+            display,
+            ui,
+            audio,
+            input,
+        })
+    }
+
+    pub fn present(&mut self) {
+        if let Some(ui) = &mut self.ui {
+            ui.draw(&mut self.display);
+        }
+        self.display.present();
+    }
+
+    pub fn handle_events(&mut self, core: &mut Core) -> Vec<AppAction> {
+        let events: Vec<Event> = self.input.poll_events();
+
+        if let Some(ui) = &mut self.ui {
+            for event in &events {
+                ui.on_event(&self.display, event);
+            }
+        }
+
+        self.input.handle_events(&events, core)
+    }
+
+    pub fn update_ui(&mut self, state: &AppState) -> Vec<AppAction> {
+        match &mut self.ui {
+            Some(ui) => ui.update(state),
+            None => Vec::new(),
+        }
+    }
+}

@@ -1,6 +1,8 @@
+mod palette_type;
+
 use clap::Args;
 
-use crate::display::PaletteType;
+pub use palette_type::PaletteType;
 
 #[derive(Args, Debug)]
 pub struct DisplayArgs {
