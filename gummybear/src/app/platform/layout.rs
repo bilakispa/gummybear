@@ -11,6 +11,15 @@ pub struct Layout {
 }
 
 impl Layout {
+    pub fn without_ui(scale: u32) -> Self {
+        let (game_width, game_height) = Layout::game_size(scale);
+
+        Self {
+            window_size: (game_width, game_height),
+            game_rect: Rect::new(0, 0, game_width, game_height),
+        }
+    }
+
     pub fn with_ui(scale: u32) -> Self {
         let (game_width, game_height) = Layout::game_size(scale);
 

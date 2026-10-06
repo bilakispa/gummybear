@@ -40,7 +40,7 @@ impl App {
     pub fn run(&mut self) -> Result<(), Box<dyn Error + Send + Sync>> {
         'running: loop {
             let mut actions = self.platform.handle_events(&mut self.core);
-            actions.extend(self.platform.ui.update(&self.state));
+            actions.extend(self.platform.update_ui(&self.state));
 
             #[allow(clippy::never_loop)]
             for action in actions {

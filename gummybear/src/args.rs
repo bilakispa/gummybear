@@ -26,6 +26,9 @@ pub struct Args {
 
     #[command(flatten)]
     pub display: DisplayArgs,
+
+    #[arg(long, default_value = "false")]
+    pub no_ui: bool,
 }
 
 impl Args {
