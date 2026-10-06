@@ -2,9 +2,9 @@ mod screen_palette;
 
 use sdl2::{
     pixels::{Color, PixelFormatEnum},
+    rect::Rect,
     render::{Canvas, TextureCreator},
     video::{Window, WindowContext},
-    Sdl,
 };
 
 use gummybear_core::{SCREEN_HEIGHT, SCREEN_WIDTH};
@@ -15,24 +15,18 @@ use screen_palette::ScreenPalette;
 const BYTES_PER_PIXEL: usize = 3;
 
 pub struct Display {
-    canvas: Canvas<Window>,
     texture_creator: TextureCreator<WindowContext>,
     screen_palette: ScreenPalette,
+    game_rect: Rect,
+    pub canvas: Canvas<Window>,
 }
 
 impl Display {
-    pub fn new(sdl_context: &Sdl, display_args: &DisplayArgs) -> Result<Self, String> {
-        let scaled_width = SCREEN_WIDTH as u32 * display_args.scale;
-        let scaled_height = SCREEN_HEIGHT as u32 * display_args.scale;
-
-        let video_subsystem = sdl_context.video()?;
-
-        let window = video_subsystem
-            .window("GummyBear", scaled_width, scaled_height)
-            .position_centered()
-            .build()
-            .map_err(|e| e.to_string())?;
-
+    pub fn new(
+        window: Window,
+        display_args: &DisplayArgs,
+        game_rect: Rect,
+    ) -> Result<Self, String> {
         let mut canvas = window
             .into_canvas()
             .present_vsync()
@@ -47,10 +41,11 @@ impl Display {
             canvas,
             texture_creator,
             screen_palette: display_args.palette.into(),
+            game_rect,
         })
     }
 
-    pub fn render_frame(
+    pub fn draw(
         &mut self,
         framebuffer: &[[u8; SCREEN_WIDTH]; SCREEN_HEIGHT],
         lcd_enabled: bool,
@@ -88,9 +83,12 @@ impl Display {
         })?;
 
         self.canvas.clear();
-        self.canvas.copy(&texture, None, None)?;
-        self.canvas.present();
+        self.canvas.copy(&texture, None, Some(self.game_rect))?;
 
         Ok(())
+    }
+
+    pub fn present(&mut self) {
+        self.canvas.present();
     }
 }

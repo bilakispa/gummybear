@@ -1,6 +1,6 @@
 use sdl2::{
     audio::{AudioQueue, AudioSpecDesired},
-    Sdl,
+    AudioSubsystem,
 };
 
 use gummybear_core::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
@@ -15,9 +15,7 @@ pub struct Audio {
 }
 
 impl Audio {
-    pub fn new(sdl_context: &Sdl, audio_args: &AudioArgs) -> Result<Self, String> {
-        let audio_subsystem = sdl_context.audio()?;
-
+    pub fn new(audio_subsystem: AudioSubsystem, audio_args: &AudioArgs) -> Result<Self, String> {
         let desired_spec = AudioSpecDesired {
             freq: Some(SAMPLE_RATE),
             channels: Some(2),
