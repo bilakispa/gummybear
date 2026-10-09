@@ -1,11 +1,17 @@
 mod action;
+mod dialog;
 mod platform;
 mod save_manager;
 mod state;
 
 use log::{error, info};
 use sdl2::Sdl;
-use std::{error::Error, path::Path, thread::sleep, time::Duration};
+use std::{
+    error::Error,
+    path::{Path, PathBuf},
+    thread::sleep,
+    time::Duration,
+};
 
 use gummybear_core::Core;
 
@@ -22,6 +28,8 @@ pub struct App {
     platform: Platform,
     core: Core,
     save_manager: Option<SaveManager>,
+    current_bios: Option<PathBuf>,
+    current_rom: Option<PathBuf>,
 }
 
 impl App {
@@ -34,6 +42,8 @@ impl App {
             platform,
             core,
             save_manager: None,
+            current_bios: None,
+            current_rom: None,
         })
     }
 
@@ -42,10 +52,15 @@ impl App {
             let mut actions = self.platform.handle_events(&mut self.core);
             actions.extend(self.platform.update_ui(&self.state));
 
-            #[allow(clippy::never_loop)]
             for action in actions {
                 match action {
                     AppAction::Quit => break 'running,
+                    AppAction::LoadRom(path) => {
+                        let bios = self.current_bios.clone();
+                        if let Err(e) = self.load_game(&path, bios.as_deref()) {
+                            error!("Failed to load ROM: {}", e);
+                        }
+                    }
                 }
             }
 
@@ -70,6 +85,8 @@ impl App {
         rom: &Path,
         bios: Option<&Path>,
     ) -> Result<(), Box<dyn Error + Send + Sync>> {
+        self.flush_save_data();
+
         let mut core = Core::default();
 
         if let Some(bios_path) = bios {
@@ -95,6 +112,8 @@ impl App {
 
         self.core = core;
         self.save_manager = Some(save_manager);
+        self.current_bios = bios.map(|p| p.to_path_buf());
+        self.current_rom = Some(rom.to_path_buf());
         self.state = AppState::Running;
 
         Ok(())

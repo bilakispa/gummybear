@@ -2,7 +2,7 @@ use egui::Panel;
 use egui_sdl2::EguiCanvas;
 use sdl2::event::Event;
 
-use crate::app::{AppAction, AppState};
+use crate::app::{dialog, AppAction, AppState};
 
 use super::display::Display;
 
@@ -43,6 +43,15 @@ impl Ui {
         Panel::top("menu_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.menu_button("File", |ui| {
+                    if ui.button("Load ROM").clicked() {
+                        if let Some(path) = dialog::pick_rom() {
+                            actions.push(AppAction::LoadRom(path));
+                        }
+                        ui.close();
+                    }
+
+                    ui.separator();
+
                     if ui.button("Quit").clicked() {
                         actions.push(AppAction::Quit);
                         ui.close();

@@ -1,3 +1,6 @@
+use std::path::PathBuf;
+
 pub enum AppAction {
     Quit,
+    LoadRom(PathBuf),
 }
