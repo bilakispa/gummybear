@@ -4,7 +4,7 @@ mod input;
 mod layout;
 mod ui;
 
-use sdl2::{event::Event, Sdl};
+use sdl2::{event::Event, keyboard::Keycode, Sdl};
 use std::error::Error;
 
 use gummybear_core::Core;
@@ -70,8 +70,12 @@ impl Platform {
         self.display.present();
     }
 
-    pub fn handle_events(&mut self, core: &mut Core) -> Vec<AppAction> {
+    pub fn handle_events(&mut self, core: Option<&mut Core>) -> Vec<AppAction> {
         let events: Vec<Event> = self.input.poll_events();
+
+        if let Some(core) = core {
+            self.input.apply_joypad_events(&events, core);
+        }
 
         if let Some(ui) = &mut self.ui {
             for event in &events {
@@ -79,7 +83,19 @@ impl Platform {
             }
         }
 
-        self.input.handle_events(&events, core)
+        let mut actions = Vec::new();
+        for event in &events {
+            match event {
+                Event::Quit { .. } => actions.push(AppAction::Quit),
+                Event::KeyDown {
+                    keycode: Some(Keycode::Escape),
+                    ..
+                } => actions.push(AppAction::Quit),
+                _ => {}
+            }
+        }
+
+        actions
     }
 
     pub fn update_ui(&mut self, state: &AppState) -> Vec<AppAction> {

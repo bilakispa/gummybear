@@ -22,14 +22,14 @@ impl Ui {
     }
 
     pub fn update(&mut self, state: &AppState) -> Vec<AppAction> {
-        let label = format!("{:?}", state);
         let mut actions: Vec<AppAction> = Vec::new();
 
         self.canvas.run_ui(|ui| {
             ui.ctx().set_pixels_per_point(1.0);
 
             Self::draw_menu_bar(ui, &mut actions);
-            Self::draw_status_bar(ui, &label);
+            Self::draw_status_bar(ui, state);
+            Self::draw_main_area(ui, state, &mut actions);
         });
 
         actions
@@ -61,10 +61,37 @@ impl Ui {
         });
     }
 
-    fn draw_status_bar(ui: &mut egui::Ui, state: &str) {
+    fn draw_status_bar(ui: &mut egui::Ui, state: &AppState) {
+        let label = format!("{:?}", state);
+
         Panel::bottom("status_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(state);
+                ui.label(label);
+            });
+        });
+    }
+
+    fn draw_main_area(ui: &mut egui::Ui, state: &AppState, actions: &mut Vec<AppAction>) {
+        if state == &AppState::Idle {
+            Self::draw_idle_screen(ui, actions)
+        }
+    }
+
+    fn draw_idle_screen(ui: &mut egui::Ui, actions: &mut Vec<AppAction>) {
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                ui.add_space(20.0);
+                ui.label(egui::RichText::new("No ROM loaded.").size(24.0));
+                ui.add_space(20.0);
+
+                if ui
+                    .button(egui::RichText::new("Load ROM").size(18.0))
+                    .clicked()
+                {
+                    if let Some(path) = dialog::pick_rom() {
+                        actions.push(AppAction::LoadRom(path));
+                    }
+                }
             });
         });
     }

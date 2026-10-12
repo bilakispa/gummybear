@@ -18,7 +18,11 @@ fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     let args = Args::parse();
 
     let mut app = App::new(&args, &sdl_context)?;
-    app.load_game(&args.rom, args.bios.as_deref())?;
+
+    if let Some(rom) = &args.rom {
+        app.load_game(rom, args.bios.as_deref())?;
+    }
+
     app.run()?;
 
     Ok(())

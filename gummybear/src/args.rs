@@ -19,7 +19,7 @@ pub struct Args {
     pub bios: Option<PathBuf>,
 
     #[arg(short, long, value_name = "FILE")]
-    pub rom: PathBuf,
+    pub rom: Option<PathBuf>,
 
     #[command(flatten)]
     pub audio: AudioArgs,
@@ -27,7 +27,7 @@ pub struct Args {
     #[command(flatten)]
     pub display: DisplayArgs,
 
-    #[arg(long, default_value = "false")]
+    #[arg(long, default_value = "false", requires = "rom")]
     pub no_ui: bool,
 }
 
