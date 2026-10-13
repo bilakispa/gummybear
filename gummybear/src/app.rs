@@ -43,7 +43,7 @@ impl App {
     pub fn run(&mut self) -> Result<(), Box<dyn Error + Send + Sync>> {
         'running: loop {
             let core = self.session.as_mut().map(|s| s.core_mut());
-            let mut actions = self.platform.handle_events(core);
+            let mut actions = self.platform.handle_events(&self.state, core);
             actions.extend(self.platform.update_ui(&self.state));
 
             for action in actions {
@@ -55,12 +55,15 @@ impl App {
                             error!("Failed to load ROM: {}", e);
                         }
                     }
+                    AppAction::Pause => self.state = AppState::Paused,
+                    AppAction::Resume => self.state = AppState::Running,
                 }
             }
 
             match self.state {
                 AppState::Running => self.step()?,
-                AppState::Idle => {}
+                AppState::Paused => self.draw_last_frame()?,
+                _ => {}
             }
 
             self.platform.present();
@@ -104,6 +107,22 @@ impl App {
 
         self.platform.display.draw(&framebuffer, lcd_enabled)?;
         self.platform.audio.play_samples(audio_samples)?;
+
+        Ok(())
+    }
+
+    fn draw_last_frame(&mut self) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let Some(session) = &self.session else {
+            return Ok(());
+        };
+
+        let Some(last_frame) = session.last_frame else {
+            return Ok(());
+        };
+
+        self.platform
+            .display
+            .draw(&last_frame, session.is_lcd_enabled())?;
 
         Ok(())
     }

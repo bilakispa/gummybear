@@ -27,7 +27,7 @@ impl Ui {
         self.canvas.run_ui(|ui| {
             ui.ctx().set_pixels_per_point(1.0);
 
-            Self::draw_menu_bar(ui, &mut actions);
+            Self::draw_menu_bar(ui, state, &mut actions);
             Self::draw_status_bar(ui, state);
             Self::draw_main_area(ui, state, &mut actions);
         });
@@ -39,7 +39,7 @@ impl Ui {
         self.canvas.paint(&mut display.canvas);
     }
 
-    fn draw_menu_bar(ui: &mut egui::Ui, actions: &mut Vec<AppAction>) {
+    fn draw_menu_bar(ui: &mut egui::Ui, state: &AppState, actions: &mut Vec<AppAction>) {
         Panel::top("menu_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.menu_button("File", |ui| {
@@ -56,7 +56,29 @@ impl Ui {
                         actions.push(AppAction::Quit);
                         ui.close();
                     }
-                })
+                });
+
+                ui.separator();
+
+                let resume_enabled = *state == AppState::Running;
+                if ui
+                    .add_enabled(resume_enabled, egui::Button::new("⏵"))
+                    .on_hover_text("Resume")
+                    .on_disabled_hover_text("Resume")
+                    .clicked()
+                {
+                    actions.push(AppAction::Resume);
+                }
+
+                let pause_enabled = *state == AppState::Paused;
+                if ui
+                    .add_enabled(pause_enabled, egui::Button::new("⏸"))
+                    .on_hover_text("Pause")
+                    .on_disabled_hover_text("Pause")
+                    .clicked()
+                {
+                    actions.push(AppAction::Pause);
+                }
             })
         });
     }

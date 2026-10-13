@@ -2,4 +2,5 @@
 pub enum AppState {
     Idle,
     Running,
+    Paused,
 }

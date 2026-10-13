@@ -11,6 +11,7 @@ use save_manager::SaveManager;
 pub struct Session {
     core: Core,
     save_manager: SaveManager,
+    pub last_frame: Option<Framebuffer>,
 }
 
 impl Session {
@@ -37,7 +38,11 @@ impl Session {
         let save_data = save_manager.load();
         core.load_cartridge(cartridge_rom, save_data);
 
-        Ok(Self { core, save_manager })
+        Ok(Self {
+            core,
+            save_manager,
+            last_frame: None,
+        })
     }
 
     pub fn core_mut(&mut self) -> &mut Core {
@@ -46,6 +51,7 @@ impl Session {
 
     pub fn run_frame(&mut self) -> (Framebuffer, Vec<f32>) {
         let (framebuffer, audio_samples) = self.core.run_frame();
+        self.last_frame = Some(framebuffer);
         self.save_manager.save(self.core.take_save_data(false));
         (framebuffer, audio_samples)
     }

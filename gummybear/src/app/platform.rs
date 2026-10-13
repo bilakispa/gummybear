@@ -70,7 +70,7 @@ impl Platform {
         self.display.present();
     }
 
-    pub fn handle_events(&mut self, core: Option<&mut Core>) -> Vec<AppAction> {
+    pub fn handle_events(&mut self, state: &AppState, core: Option<&mut Core>) -> Vec<AppAction> {
         let events: Vec<Event> = self.input.poll_events();
 
         if let Some(core) = core {
@@ -83,19 +83,7 @@ impl Platform {
             }
         }
 
-        let mut actions = Vec::new();
-        for event in &events {
-            match event {
-                Event::Quit { .. } => actions.push(AppAction::Quit),
-                Event::KeyDown {
-                    keycode: Some(Keycode::Escape),
-                    ..
-                } => actions.push(AppAction::Quit),
-                _ => {}
-            }
-        }
-
-        actions
+        self.handle_platform_events(&events, state)
     }
 
     pub fn update_ui(&mut self, state: &AppState) -> Vec<AppAction> {
@@ -103,5 +91,25 @@ impl Platform {
             Some(ui) => ui.update(state),
             None => Vec::new(),
         }
+    }
+
+    fn handle_platform_events(&self, events: &[Event], state: &AppState) -> Vec<AppAction> {
+        let mut actions = Vec::new();
+        for event in events {
+            match event {
+                Event::Quit { .. } => actions.push(AppAction::Quit),
+                Event::KeyDown {
+                    keycode: Some(Keycode::P),
+                    ..
+                } => match *state {
+                    AppState::Running => actions.push(AppAction::Pause),
+                    AppState::Paused => actions.push(AppAction::Resume),
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+
+        actions
     }
 }
