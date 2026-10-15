@@ -2,8 +2,6 @@ use sdl2::{event::Event, keyboard::Keycode, EventPump};
 
 use gummybear_core::{ActionButton, Core, DirectionalButton, JoypadButton};
 
-use crate::app::AppAction;
-
 pub struct Input {
     event_pump: EventPump,
 }
@@ -17,46 +15,29 @@ impl Input {
         self.event_pump.poll_iter().collect()
     }
 
-    pub fn handle_events(&mut self, events: &[Event], core: &mut Core) -> Vec<AppAction> {
-        let mut actions = Vec::new();
-
+    pub fn apply_joypad_events(&self, events: &[Event], core: &mut Core) {
         for event in events {
-            if let Some(action) = handle_event(event, core) {
-                actions.push(action);
+            match event {
+                Event::KeyDown {
+                    keycode: Some(keycode),
+                    ..
+                } => {
+                    if let Some(button) = keycode_to_joypad_button(*keycode) {
+                        core.press_joypad_button(button);
+                    }
+                }
+                Event::KeyUp {
+                    keycode: Some(keycode),
+                    ..
+                } => {
+                    if let Some(button) = keycode_to_joypad_button(*keycode) {
+                        core.release_joypad_button(button);
+                    }
+                }
+                _ => {}
             }
         }
-
-        actions
     }
-}
-
-fn handle_event(event: &Event, core: &mut Core) -> Option<AppAction> {
-    match event {
-        Event::Quit { .. } => return Some(AppAction::Quit),
-        Event::KeyDown {
-            keycode: Some(Keycode::Escape),
-            ..
-        } => return Some(AppAction::Quit),
-        Event::KeyDown {
-            keycode: Some(keycode),
-            ..
-        } => {
-            if let Some(button) = keycode_to_joypad_button(*keycode) {
-                core.press_joypad_button(button);
-            }
-        }
-        Event::KeyUp {
-            keycode: Some(keycode),
-            ..
-        } => {
-            if let Some(button) = keycode_to_joypad_button(*keycode) {
-                core.release_joypad_button(button);
-            }
-        }
-        _ => {}
-    }
-
-    None
 }
 
 fn keycode_to_joypad_button(keycode: Keycode) -> Option<JoypadButton> {

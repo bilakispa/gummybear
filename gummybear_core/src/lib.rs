@@ -24,14 +24,14 @@ use instructions::step_instruction;
 use interrupts::Interrupts;
 use joypad::Joypad;
 use mmu::Mmu;
-use ppu::{renderer::Framebuffer, Ppu};
+use ppu::Ppu;
 use serial::Serial;
 use timer::Timer;
 
 pub use apu::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
 pub use joypad::{ActionButton, DirectionalButton, JoypadButton};
 pub use ppu::{
-    renderer::{COLOR_MASK, SCREEN_HEIGHT, SCREEN_WIDTH, TILE_SIZE},
+    renderer::{Framebuffer, COLOR_MASK, SCREEN_HEIGHT, SCREEN_WIDTH, TILE_SIZE},
     TILE_MAP_SIZE, TILE_MAP_WIDTH,
 };
 pub use serial::{SerialDevice, StringDevice};

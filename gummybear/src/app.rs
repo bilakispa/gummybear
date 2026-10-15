@@ -1,18 +1,21 @@
 mod action;
+mod dialog;
 mod platform;
-mod save_manager;
+mod session;
 mod state;
 
-use log::{error, info};
+use log::error;
 use sdl2::Sdl;
-use std::{error::Error, path::Path, thread::sleep, time::Duration};
+use std::{
+    error::Error,
+    path::{Path, PathBuf},
+    thread::sleep,
+    time::Duration,
+};
 
-use gummybear_core::Core;
-
-use crate::{args::Args, file};
-
+use crate::args::Args;
 use platform::Platform;
-use save_manager::SaveManager;
+use session::Session;
 
 pub use action::AppAction;
 pub use state::AppState;
@@ -20,37 +23,57 @@ pub use state::AppState;
 pub struct App {
     state: AppState,
     platform: Platform,
-    core: Core,
-    save_manager: Option<SaveManager>,
+    session: Option<Session>,
+    last_rom: Option<PathBuf>,
+    current_bios: Option<PathBuf>,
 }
 
 impl App {
     pub fn new(args: &Args, sdl_context: &Sdl) -> Result<Self, Box<dyn Error + Send + Sync>> {
         let platform = Platform::new(sdl_context, args)?;
-        let core = Core::default();
 
         Ok(Self {
-            state: AppState::Running,
+            state: AppState::Idle,
             platform,
-            core,
-            save_manager: None,
+            session: None,
+            last_rom: None,
+            current_bios: args.bios.clone(),
         })
     }
 
     pub fn run(&mut self) -> Result<(), Box<dyn Error + Send + Sync>> {
         'running: loop {
-            let mut actions = self.platform.handle_events(&mut self.core);
-            actions.extend(self.platform.update_ui(&self.state));
+            let core = self.session.as_mut().map(|s| s.core_mut());
+            let mut actions = self.platform.handle_events(&self.state, core);
+            actions.extend(
+                self.platform
+                    .update_ui(&self.state, self.last_rom.as_deref()),
+            );
 
-            #[allow(clippy::never_loop)]
             for action in actions {
                 match action {
                     AppAction::Quit => break 'running,
+                    AppAction::LoadRom(path) => {
+                        let bios = self.current_bios.clone();
+                        if let Err(e) = self.load_game(&path, bios.as_deref()) {
+                            error!("Failed to load ROM: {}", e);
+                        }
+                    }
+                    AppAction::Pause => self.state = AppState::Paused,
+                    AppAction::Resume => self.state = AppState::Running,
+                    AppAction::Reset => {
+                        if let Err(e) = self.reset_game() {
+                            error!("Failed to reset: {}", e);
+                        }
+                    }
+                    AppAction::Stop => self.stop_game(),
                 }
             }
 
             match self.state {
                 AppState::Running => self.step()?,
+                AppState::Paused => self.draw_last_frame()?,
+                _ => {}
             }
 
             self.platform.present();
@@ -60,7 +83,9 @@ impl App {
             }
         }
 
-        self.flush_save_data();
+        if let Some(session) = &mut self.session {
+            session.flush_save_data();
+        }
 
         Ok(())
     }
@@ -70,53 +95,67 @@ impl App {
         rom: &Path,
         bios: Option<&Path>,
     ) -> Result<(), Box<dyn Error + Send + Sync>> {
-        let mut core = Core::default();
-
-        if let Some(bios_path) = bios {
-            let boot_rom = file::load_file(bios_path).map_err(|e| {
-                error!("Failed to load BIOS '{}': {}", bios_path.display(), e);
-                e
-            })?;
-
-            core.load_boot_rom(boot_rom);
-        } else {
-            info!("No boot rom provided, skipping boot sequence.");
-            core.skip_boot_rom();
+        if let Some(session) = &mut self.session {
+            session.flush_save_data();
         }
 
-        let cartridge_rom = file::load_file(rom).map_err(|e| {
-            error!("Failed to load ROM '{}': {}", rom.display(), e);
-            e
-        })?;
-
-        let save_manager = SaveManager::new(rom);
-        let save_data = save_manager.load();
-        core.load_cartridge(cartridge_rom, save_data);
-
-        self.core = core;
-        self.save_manager = Some(save_manager);
+        let session = Session::load(rom, bios)?;
+        self.session = Some(session);
+        self.last_rom = Some(rom.to_path_buf());
         self.state = AppState::Running;
 
         Ok(())
     }
 
     fn step(&mut self) -> Result<(), Box<dyn Error + Send + Sync>> {
-        let (framebuffer, audio_samples) = self.core.run_frame();
+        let Some(session) = &mut self.session else {
+            return Ok(());
+        };
 
-        if let Some(save_manager) = &self.save_manager {
-            save_manager.save(self.core.take_save_data(false));
-        }
+        let (framebuffer, audio_samples) = session.run_frame();
+        let lcd_enabled = session.is_lcd_enabled();
 
-        let lcd_enabled = self.core.is_lcd_enabled();
         self.platform.display.draw(&framebuffer, lcd_enabled)?;
         self.platform.audio.play_samples(audio_samples)?;
 
         Ok(())
     }
 
-    fn flush_save_data(&mut self) {
-        if let Some(save_manager) = &self.save_manager {
-            save_manager.save(self.core.take_save_data(true));
+    fn draw_last_frame(&mut self) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let Some(session) = &self.session else {
+            return Ok(());
+        };
+
+        let Some(last_frame) = session.last_frame else {
+            return Ok(());
+        };
+
+        self.platform
+            .display
+            .draw(&last_frame, session.is_lcd_enabled())?;
+
+        Ok(())
+    }
+
+    fn reset_game(&mut self) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let Some(session) = &self.session else {
+            return Ok(());
+        };
+
+        let rom = session.rom_path.clone();
+        let bios = session.bios_path.clone();
+
+        self.load_game(&rom, bios.as_deref())?;
+
+        Ok(())
+    }
+
+    fn stop_game(&mut self) {
+        if let Some(session) = &mut self.session {
+            session.flush_save_data();
         }
+
+        self.session = None;
+        self.state = AppState::Idle;
     }
 }
