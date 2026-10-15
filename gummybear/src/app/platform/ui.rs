@@ -27,7 +27,7 @@ impl Ui {
         self.canvas.run_ui(|ui| {
             ui.ctx().set_pixels_per_point(1.0);
 
-            Self::draw_menu_bar(ui, state, &mut actions);
+            Self::draw_tool_bar(ui, state, &mut actions);
             Self::draw_status_bar(ui, state);
             Self::draw_main_area(ui, state, &mut actions);
         });
@@ -39,7 +39,7 @@ impl Ui {
         self.canvas.paint(&mut display.canvas);
     }
 
-    fn draw_menu_bar(ui: &mut egui::Ui, state: &AppState, actions: &mut Vec<AppAction>) {
+    fn draw_tool_bar(ui: &mut egui::Ui, state: &AppState, actions: &mut Vec<AppAction>) {
         Panel::top("menu_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui.button("🗁").on_hover_text("Load ROM").clicked() {
