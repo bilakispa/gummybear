@@ -60,7 +60,7 @@ impl Ui {
 
                 ui.separator();
 
-                let resume_enabled = *state == AppState::Running;
+                let resume_enabled = *state == AppState::Paused;
                 if ui
                     .add_enabled(resume_enabled, egui::Button::new("⏵"))
                     .on_hover_text("Resume")
@@ -70,7 +70,7 @@ impl Ui {
                     actions.push(AppAction::Resume);
                 }
 
-                let pause_enabled = *state == AppState::Paused;
+                let pause_enabled = *state == AppState::Running;
                 if ui
                     .add_enabled(pause_enabled, egui::Button::new("⏸"))
                     .on_hover_text("Pause")
