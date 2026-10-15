@@ -1,6 +1,7 @@
 use egui::Panel;
 use egui_sdl2::EguiCanvas;
 use sdl2::event::Event;
+use std::path::Path;
 
 use crate::app::{
     dialog,
@@ -25,15 +26,15 @@ impl Ui {
         let _ = self.canvas.on_event(&display.canvas, event);
     }
 
-    pub fn update(&mut self, state: &AppState) -> Vec<AppAction> {
+    pub fn update(&mut self, state: &AppState, last_rom: Option<&Path>) -> Vec<AppAction> {
         let mut actions: Vec<AppAction> = Vec::new();
 
         self.canvas.run_ui(|ui| {
             ui.ctx().set_pixels_per_point(1.0);
 
-            Self::draw_tool_bar(ui, state, &mut actions);
+            Self::draw_tool_bar(ui, state, last_rom, &mut actions);
             Self::draw_status_bar(ui, state);
-            Self::draw_main_area(ui, state, &mut actions);
+            Self::draw_main_area(ui, state, last_rom, &mut actions);
         });
 
         actions
@@ -43,7 +44,12 @@ impl Ui {
         self.canvas.paint(&mut display.canvas);
     }
 
-    fn draw_tool_bar(ui: &mut egui::Ui, state: &AppState, actions: &mut Vec<AppAction>) {
+    fn draw_tool_bar(
+        ui: &mut egui::Ui,
+        state: &AppState,
+        last_rom: Option<&Path>,
+        actions: &mut Vec<AppAction>,
+    ) {
         Panel::top("tool_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.set_height(TOOL_BAR_HEIGHT as f32);
@@ -66,14 +72,27 @@ impl Ui {
 
                 ui.separator();
 
-                let resume_enabled = *state == AppState::Paused;
+                let start_resume_enabled =
+                    *state == AppState::Paused || (*state == AppState::Idle && last_rom.is_some());
+                let start_resume_tooltip = if *state == AppState::Idle {
+                    "Start"
+                } else {
+                    "Resume"
+                };
+
                 if ui
-                    .add_enabled(resume_enabled, egui::Button::new("⏵"))
-                    .on_hover_text("Resume")
-                    .on_disabled_hover_text("Resume")
+                    .add_enabled(start_resume_enabled, egui::Button::new("⏵"))
+                    .on_hover_text(start_resume_tooltip)
+                    .on_disabled_hover_text(start_resume_tooltip)
                     .clicked()
                 {
-                    actions.push(AppAction::Resume);
+                    if *state == AppState::Idle {
+                        if let Some(rom) = last_rom {
+                            actions.push(AppAction::LoadRom(rom.to_path_buf()))
+                        }
+                    } else {
+                        actions.push(AppAction::Resume);
+                    }
                 }
 
                 let pause_enabled = *state == AppState::Running;
@@ -111,18 +130,48 @@ impl Ui {
         });
     }
 
-    fn draw_main_area(ui: &mut egui::Ui, state: &AppState, actions: &mut Vec<AppAction>) {
+    fn draw_main_area(
+        ui: &mut egui::Ui,
+        state: &AppState,
+        last_rom: Option<&Path>,
+        actions: &mut Vec<AppAction>,
+    ) {
         if state == &AppState::Idle {
-            Self::draw_idle_screen(ui, actions)
+            Self::draw_idle_screen(ui, last_rom, actions)
         }
     }
 
-    fn draw_idle_screen(ui: &mut egui::Ui, actions: &mut Vec<AppAction>) {
+    fn draw_idle_screen(ui: &mut egui::Ui, last_rom: Option<&Path>, actions: &mut Vec<AppAction>) {
         egui::CentralPanel::default().show(ui, |ui| {
             ui.vertical_centered(|ui| {
                 ui.add_space(20.0);
-                ui.label(egui::RichText::new("No ROM loaded.").size(24.0));
-                ui.add_space(20.0);
+
+                match last_rom {
+                    None => {
+                        ui.label(egui::RichText::new("No ROM loaded.").size(24.0));
+                    }
+                    Some(rom) => {
+                        let filename = rom
+                            .file_name()
+                            .map(|name| name.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| rom.display().to_string());
+
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(format!("Last ROM: {}", filename)).size(24.0),
+                            )
+                            .truncate(),
+                        );
+
+                        ui.add_space(10.0);
+
+                        if ui.button(egui::RichText::new("Start").size(18.0)).clicked() {
+                            actions.push(AppAction::LoadRom(rom.to_path_buf()));
+                        }
+                    }
+                }
+
+                ui.add_space(30.0);
 
                 if ui
                     .button(egui::RichText::new("Load ROM").size(18.0))

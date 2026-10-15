@@ -24,6 +24,7 @@ pub struct App {
     state: AppState,
     platform: Platform,
     session: Option<Session>,
+    last_rom: Option<PathBuf>,
     current_bios: Option<PathBuf>,
 }
 
@@ -35,6 +36,7 @@ impl App {
             state: AppState::Idle,
             platform,
             session: None,
+            last_rom: None,
             current_bios: args.bios.clone(),
         })
     }
@@ -43,7 +45,10 @@ impl App {
         'running: loop {
             let core = self.session.as_mut().map(|s| s.core_mut());
             let mut actions = self.platform.handle_events(&self.state, core);
-            actions.extend(self.platform.update_ui(&self.state));
+            actions.extend(
+                self.platform
+                    .update_ui(&self.state, self.last_rom.as_deref()),
+            );
 
             for action in actions {
                 match action {
@@ -96,7 +101,7 @@ impl App {
 
         let session = Session::load(rom, bios)?;
         self.session = Some(session);
-
+        self.last_rom = Some(rom.to_path_buf());
         self.state = AppState::Running;
 
         Ok(())

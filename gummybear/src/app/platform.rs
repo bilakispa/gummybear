@@ -5,7 +5,7 @@ mod layout;
 mod ui;
 
 use sdl2::{event::Event, keyboard::Keycode, Sdl};
-use std::error::Error;
+use std::{error::Error, path::Path};
 
 use gummybear_core::Core;
 
@@ -86,9 +86,9 @@ impl Platform {
         self.handle_platform_events(&events, state)
     }
 
-    pub fn update_ui(&mut self, state: &AppState) -> Vec<AppAction> {
+    pub fn update_ui(&mut self, state: &AppState, last_rom: Option<&Path>) -> Vec<AppAction> {
         match &mut self.ui {
-            Some(ui) => ui.update(state),
+            Some(ui) => ui.update(state, last_rom),
             None => Vec::new(),
         }
     }
