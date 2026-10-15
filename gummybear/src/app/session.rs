@@ -1,7 +1,10 @@
 mod save_manager;
 
 use log::{error, info};
-use std::{error::Error, path::Path};
+use std::{
+    error::Error,
+    path::{Path, PathBuf},
+};
 
 use gummybear_core::{Core, Framebuffer};
 
@@ -12,6 +15,8 @@ pub struct Session {
     core: Core,
     save_manager: SaveManager,
     pub last_frame: Option<Framebuffer>,
+    pub rom_path: PathBuf,
+    pub bios_path: Option<PathBuf>,
 }
 
 impl Session {
@@ -42,6 +47,8 @@ impl Session {
             core,
             save_manager,
             last_frame: None,
+            rom_path: rom.to_path_buf(),
+            bios_path: bios.map(|p| p.to_path_buf()),
         })
     }
 

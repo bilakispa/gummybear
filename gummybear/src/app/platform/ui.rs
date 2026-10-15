@@ -48,6 +48,16 @@ impl Ui {
                     }
                 }
 
+                let reset_enabled = matches!(state, AppState::Running | AppState::Paused);
+                if ui
+                    .add_enabled(reset_enabled, egui::Button::new("↻"))
+                    .on_hover_text("Reset")
+                    .on_disabled_hover_text("Reset")
+                    .clicked()
+                {
+                    actions.push(AppAction::Reset);
+                }
+
                 ui.separator();
 
                 let resume_enabled = *state == AppState::Paused;

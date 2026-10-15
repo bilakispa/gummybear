@@ -5,4 +5,5 @@ pub enum AppAction {
     LoadRom(PathBuf),
     Pause,
     Resume,
+    Reset,
 }

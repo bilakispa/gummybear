@@ -57,6 +57,11 @@ impl App {
                     }
                     AppAction::Pause => self.state = AppState::Paused,
                     AppAction::Resume => self.state = AppState::Running,
+                    AppAction::Reset => {
+                        if let Err(e) = self.reset_game() {
+                            error!("Failed to reset: {}", e);
+                        }
+                    }
                 }
             }
 
@@ -123,6 +128,19 @@ impl App {
         self.platform
             .display
             .draw(&last_frame, session.is_lcd_enabled())?;
+
+        Ok(())
+    }
+
+    fn reset_game(&mut self) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let Some(session) = &self.session else {
+            return Ok(());
+        };
+
+        let rom = session.rom_path.clone();
+        let bios = session.bios_path.clone();
+
+        self.load_game(&rom, bios.as_deref())?;
 
         Ok(())
     }
