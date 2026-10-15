@@ -14,7 +14,6 @@ use std::{
 };
 
 use crate::args::Args;
-
 use platform::Platform;
 use session::Session;
 
@@ -62,6 +61,7 @@ impl App {
                             error!("Failed to reset: {}", e);
                         }
                     }
+                    AppAction::Stop => self.stop_game(),
                 }
             }
 
@@ -143,5 +143,14 @@ impl App {
         self.load_game(&rom, bios.as_deref())?;
 
         Ok(())
+    }
+
+    fn stop_game(&mut self) {
+        if let Some(session) = &mut self.session {
+            session.flush_save_data();
+        }
+
+        self.session = None;
+        self.state = AppState::Idle;
     }
 }

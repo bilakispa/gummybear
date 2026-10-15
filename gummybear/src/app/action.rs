@@ -6,4 +6,5 @@ pub enum AppAction {
     Pause,
     Resume,
     Reset,
+    Stop,
 }
