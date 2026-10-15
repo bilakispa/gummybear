@@ -2,7 +2,11 @@ use egui::Panel;
 use egui_sdl2::EguiCanvas;
 use sdl2::event::Event;
 
-use crate::app::{dialog, AppAction, AppState};
+use crate::app::{
+    dialog,
+    platform::layout::{STATUS_BAR_HEIGHT, TOOL_BAR_HEIGHT},
+    AppAction, AppState,
+};
 
 use super::display::Display;
 
@@ -40,8 +44,10 @@ impl Ui {
     }
 
     fn draw_tool_bar(ui: &mut egui::Ui, state: &AppState, actions: &mut Vec<AppAction>) {
-        Panel::top("menu_bar").show(ui, |ui| {
+        Panel::top("tool_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
+                ui.set_height(TOOL_BAR_HEIGHT as f32);
+
                 if ui.button("🗁").on_hover_text("Load ROM").clicked() {
                     if let Some(path) = dialog::pick_rom() {
                         actions.push(AppAction::LoadRom(path));
@@ -98,6 +104,8 @@ impl Ui {
 
         Panel::bottom("status_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
+                ui.set_height(STATUS_BAR_HEIGHT as f32);
+
                 ui.label(label);
             });
         });

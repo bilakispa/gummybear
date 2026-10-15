@@ -2,8 +2,8 @@ use sdl2::rect::Rect;
 
 use gummybear_core::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
-const TOOL_BAR_HEIGHT: u32 = 24;
-const STATUS_BAR_HEIGHT: u32 = 20;
+pub const TOOL_BAR_HEIGHT: u32 = 24;
+pub const STATUS_BAR_HEIGHT: u32 = 20;
 
 pub struct Layout {
     pub window_size: (u32, u32),
