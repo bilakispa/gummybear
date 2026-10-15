@@ -42,21 +42,11 @@ impl Ui {
     fn draw_menu_bar(ui: &mut egui::Ui, state: &AppState, actions: &mut Vec<AppAction>) {
         Panel::top("menu_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.menu_button("File", |ui| {
-                    if ui.button("Load ROM").clicked() {
-                        if let Some(path) = dialog::pick_rom() {
-                            actions.push(AppAction::LoadRom(path));
-                        }
-                        ui.close();
+                if ui.button("🗁").on_hover_text("Load ROM").clicked() {
+                    if let Some(path) = dialog::pick_rom() {
+                        actions.push(AppAction::LoadRom(path));
                     }
-
-                    ui.separator();
-
-                    if ui.button("Quit").clicked() {
-                        actions.push(AppAction::Quit);
-                        ui.close();
-                    }
-                });
+                }
 
                 ui.separator();
 
