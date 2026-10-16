@@ -63,8 +63,8 @@ impl Ui {
                 let reset_enabled = matches!(state, AppState::Running | AppState::Paused);
                 if ui
                     .add_enabled(reset_enabled, egui::Button::new("↻"))
-                    .on_hover_text("Reset")
-                    .on_disabled_hover_text("Reset")
+                    .on_hover_text("Reset (F9)")
+                    .on_disabled_hover_text("Reset (F9)")
                     .clicked()
                 {
                     actions.push(AppAction::Reset);
@@ -77,7 +77,7 @@ impl Ui {
                 let start_resume_tooltip = if *state == AppState::Idle {
                     "Start"
                 } else {
-                    "Resume"
+                    "Resume (F8)"
                 };
 
                 if ui
@@ -98,8 +98,8 @@ impl Ui {
                 let pause_enabled = *state == AppState::Running;
                 if ui
                     .add_enabled(pause_enabled, egui::Button::new("⏸"))
-                    .on_hover_text("Pause")
-                    .on_disabled_hover_text("Pause")
+                    .on_hover_text("Pause (F8)")
+                    .on_disabled_hover_text("Pause (F8)")
                     .clicked()
                 {
                     actions.push(AppAction::Pause);
@@ -108,8 +108,8 @@ impl Ui {
                 let stop_enabled = matches!(state, AppState::Running | AppState::Paused);
                 if ui
                     .add_enabled(stop_enabled, egui::Button::new("⏹"))
-                    .on_hover_text("Stop")
-                    .on_disabled_hover_text("Stop")
+                    .on_hover_text("Stop (Esc)")
+                    .on_disabled_hover_text("Stop (Esc)")
                     .clicked()
                 {
                     actions.push(AppAction::Stop);

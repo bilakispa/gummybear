@@ -4,7 +4,11 @@ mod input;
 mod layout;
 mod ui;
 
-use sdl2::{event::Event, keyboard::Keycode, Sdl};
+use sdl2::{
+    event::Event,
+    keyboard::{Keycode, Mod},
+    Sdl,
+};
 use std::{error::Error, path::Path};
 
 use gummybear_core::Core;
@@ -94,16 +98,30 @@ impl Platform {
     }
 
     fn handle_platform_events(&self, events: &[Event], state: &AppState) -> Vec<AppAction> {
+        let has_ui = self.ui.is_some();
+
         let mut actions = Vec::new();
         for event in events {
             match event {
                 Event::Quit { .. } => actions.push(AppAction::Quit),
                 Event::KeyDown {
-                    keycode: Some(Keycode::P),
+                    keycode: Some(Keycode::Q),
+                    keymod,
                     ..
-                } => match *state {
-                    AppState::Running => actions.push(AppAction::Pause),
-                    AppState::Paused => actions.push(AppAction::Resume),
+                } if keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD) => {
+                    actions.push(AppAction::Quit);
+                }
+                Event::KeyDown {
+                    keycode: Some(keycode),
+                    ..
+                } if has_ui => match *keycode {
+                    Keycode::Escape => actions.push(AppAction::Stop),
+                    Keycode::F8 => match *state {
+                        AppState::Running => actions.push(AppAction::Pause),
+                        AppState::Paused => actions.push(AppAction::Resume),
+                        _ => {}
+                    },
+                    Keycode::F9 => actions.push(AppAction::Reset),
                     _ => {}
                 },
                 _ => {}
