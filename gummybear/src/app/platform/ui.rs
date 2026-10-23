@@ -108,8 +108,8 @@ impl Ui {
                 let stop_enabled = matches!(state, AppState::Running | AppState::Paused);
                 if ui
                     .add_enabled(stop_enabled, egui::Button::new("⏹"))
-                    .on_hover_text("Stop (Esc)")
-                    .on_disabled_hover_text("Stop (Esc)")
+                    .on_hover_text("Stop")
+                    .on_disabled_hover_text("Stop")
                     .clicked()
                 {
                     actions.push(AppAction::Stop);

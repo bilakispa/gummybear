@@ -115,7 +115,6 @@ impl Platform {
                     keycode: Some(keycode),
                     ..
                 } if has_ui => match *keycode {
-                    Keycode::Escape => actions.push(AppAction::Stop),
                     Keycode::F8 => match *state {
                         AppState::Running => actions.push(AppAction::Pause),
                         AppState::Paused => actions.push(AppAction::Resume),
