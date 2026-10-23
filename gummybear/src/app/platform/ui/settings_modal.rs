@@ -75,7 +75,7 @@ fn draw_bios_picker(ui: &mut Ui, draft: &mut Settings) {
                 draft.bios_path = None;
             }
 
-            if ui.button("🗁").clicked() {
+            if ui.button("🗁").on_hover_text("Load").clicked() {
                 if let Some(path) = pick_bios(&draft.bios_path) {
                     draft.bios_path = Some(path);
                 }
