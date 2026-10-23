@@ -14,7 +14,7 @@ use std::{error::Error, path::Path};
 use gummybear_core::Core;
 
 use crate::{
-    app::{AppAction, AppState},
+    app::{settings::Settings, AppAction, AppState},
     args::Args,
 };
 use audio::Audio;
@@ -94,6 +94,18 @@ impl Platform {
         match &mut self.ui {
             Some(ui) => ui.update(state, last_rom),
             None => Vec::new(),
+        }
+    }
+
+    pub fn ui_open_settings(&mut self, settings: &Settings) {
+        if let Some(ui) = &mut self.ui {
+            ui.settings_modal.open(settings);
+        }
+    }
+
+    pub fn ui_close_settings(&mut self) {
+        if let Some(ui) = &mut self.ui {
+            ui.settings_modal.close();
         }
     }
 

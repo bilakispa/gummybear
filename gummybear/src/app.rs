@@ -69,6 +69,9 @@ impl App {
                         }
                     }
                     AppAction::Stop => self.stop_game(),
+                    AppAction::OpenSettingsModal => self.platform.ui_open_settings(&self.settings),
+                    AppAction::CloseSettingsModal => self.platform.ui_close_settings(),
+                    AppAction::SaveSettings(settings) => self.settings = settings,
                 }
             }
 
