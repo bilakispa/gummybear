@@ -16,7 +16,6 @@ pub struct Session {
     save_manager: SaveManager,
     pub last_frame: Option<Framebuffer>,
     pub rom_path: PathBuf,
-    pub bios_path: Option<PathBuf>,
 }
 
 impl Session {
@@ -48,7 +47,6 @@ impl Session {
             save_manager,
             last_frame: None,
             rom_path: rom.to_path_buf(),
-            bios_path: bios.map(|p| p.to_path_buf()),
         })
     }
 

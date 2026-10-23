@@ -2,6 +2,7 @@ mod action;
 mod dialog;
 mod platform;
 mod session;
+mod settings;
 mod state;
 
 use log::error;
@@ -16,6 +17,7 @@ use std::{
 use crate::args::Args;
 use platform::Platform;
 use session::Session;
+use settings::Settings;
 
 pub use action::AppAction;
 pub use state::AppState;
@@ -23,9 +25,9 @@ pub use state::AppState;
 pub struct App {
     state: AppState,
     platform: Platform,
+    settings: Settings,
     session: Option<Session>,
     last_rom: Option<PathBuf>,
-    current_bios: Option<PathBuf>,
 }
 
 impl App {
@@ -35,9 +37,9 @@ impl App {
         Ok(Self {
             state: AppState::Idle,
             platform,
+            settings: Settings::new(args),
             session: None,
             last_rom: None,
-            current_bios: args.bios.clone(),
         })
     }
 
@@ -54,7 +56,7 @@ impl App {
                 match action {
                     AppAction::Quit => break 'running,
                     AppAction::LoadRom(path) => {
-                        let bios = self.current_bios.clone();
+                        let bios = self.settings.bios_path.clone();
                         if let Err(e) = self.load_game(&path, bios.as_deref()) {
                             error!("Failed to load ROM: {}", e);
                         }
@@ -143,7 +145,7 @@ impl App {
         };
 
         let rom = session.rom_path.clone();
-        let bios = session.bios_path.clone();
+        let bios = self.settings.bios_path.clone();
 
         self.load_game(&rom, bios.as_deref())?;
 
