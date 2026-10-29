@@ -30,9 +30,3 @@ pub struct Args {
     #[arg(long, default_value = "false", requires = "rom")]
     pub no_ui: bool,
 }
-
-impl Args {
-    pub fn parse() -> Self {
-        Parser::parse()
-    }
-}

@@ -9,8 +9,9 @@ use sdl2::{
 
 use gummybear_core::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
-use crate::args::DisplayArgs;
-use screen_palette::ScreenPalette;
+use crate::{app::platform::layout::Layout, args::PaletteType};
+
+pub use screen_palette::ScreenPalette;
 
 const BYTES_PER_PIXEL: usize = 3;
 
@@ -22,11 +23,7 @@ pub struct Display {
 }
 
 impl Display {
-    pub fn new(
-        window: Window,
-        display_args: &DisplayArgs,
-        game_rect: Rect,
-    ) -> Result<Self, String> {
+    pub fn new(window: Window, palette: PaletteType, game_rect: Rect) -> Result<Self, String> {
         let mut canvas = window
             .into_canvas()
             .present_vsync()
@@ -40,7 +37,7 @@ impl Display {
         Ok(Display {
             canvas,
             texture_creator,
-            screen_palette: display_args.palette.into(),
+            screen_palette: palette.into(),
             game_rect,
         })
     }
@@ -90,5 +87,22 @@ impl Display {
 
     pub fn present(&mut self) {
         self.canvas.present();
+    }
+
+    pub fn resize(&mut self, layout: Layout) -> Result<(), String> {
+        let (width, height) = layout.window_size;
+
+        self.canvas
+            .window_mut()
+            .set_size(width, height)
+            .map_err(|e| e.to_string())?;
+
+        self.game_rect = layout.game_rect;
+
+        Ok(())
+    }
+
+    pub fn set_palette(&mut self, palette: PaletteType) {
+        self.screen_palette = palette.into();
     }
 }

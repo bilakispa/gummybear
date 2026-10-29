@@ -14,8 +14,8 @@ use std::{error::Error, path::Path};
 use gummybear_core::Core;
 
 use crate::{
-    app::{AppAction, AppState},
-    args::Args,
+    app::{settings::Settings, AppAction, AppState},
+    args::PaletteType,
 };
 use audio::Audio;
 use display::Display;
@@ -31,11 +31,15 @@ pub struct Platform {
 }
 
 impl Platform {
-    pub fn new(sdl_context: &Sdl, args: &Args) -> Result<Self, Box<dyn Error + Send + Sync>> {
-        let layout = if args.no_ui {
-            Layout::without_ui(args.display.scale)
+    pub fn new(
+        sdl_context: &Sdl,
+        settings: &Settings,
+        no_ui: bool,
+    ) -> Result<Self, Box<dyn Error + Send + Sync>> {
+        let layout = if no_ui {
+            Layout::without_ui(settings.scale)
         } else {
-            Layout::with_ui(args.display.scale)
+            Layout::with_ui(settings.scale)
         };
         let (window_width, window_height) = layout.window_size;
 
@@ -46,15 +50,11 @@ impl Platform {
             .build()
             .map_err(|e| e.to_string())?;
 
-        let display = Display::new(window, &args.display, layout.game_rect)?;
-        let ui = if args.no_ui {
-            None
-        } else {
-            Some(Ui::new(&display))
-        };
+        let display = Display::new(window, settings.palette, layout.game_rect)?;
+        let ui = if no_ui { None } else { Some(Ui::new(&display)) };
 
         let audio_subsystem = sdl_context.audio()?;
-        let audio = Audio::new(audio_subsystem, &args.audio)?;
+        let audio = Audio::new(audio_subsystem, settings.muted, settings.volume)?;
 
         let event_pump = sdl_context.event_pump().map_err(|e| e.to_string())?;
         let input = Input::new(event_pump);
@@ -90,10 +90,46 @@ impl Platform {
         self.handle_platform_events(&events, state)
     }
 
+    pub fn apply_scale(&mut self, new_scale: u32) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let layout = if self.ui.is_some() {
+            Layout::with_ui(new_scale)
+        } else {
+            Layout::without_ui(new_scale)
+        };
+
+        self.display.resize(layout)?;
+
+        Ok(())
+    }
+
+    pub fn apply_palette(&mut self, palette: PaletteType) {
+        self.display.set_palette(palette);
+    }
+
+    pub fn apply_muted(&mut self, muted: bool) {
+        self.audio.muted = muted;
+    }
+
+    pub fn apply_volume(&mut self, volume: f32) {
+        self.audio.volume = volume;
+    }
+
     pub fn update_ui(&mut self, state: &AppState, last_rom: Option<&Path>) -> Vec<AppAction> {
         match &mut self.ui {
             Some(ui) => ui.update(state, last_rom),
             None => Vec::new(),
+        }
+    }
+
+    pub fn ui_open_settings(&mut self, settings: &Settings) {
+        if let Some(ui) = &mut self.ui {
+            ui.settings_modal.open(settings);
+        }
+    }
+
+    pub fn ui_close_settings(&mut self) {
+        if let Some(ui) = &mut self.ui {
+            ui.settings_modal.close();
         }
     }
 
@@ -115,7 +151,6 @@ impl Platform {
                     keycode: Some(keycode),
                     ..
                 } if has_ui => match *keycode {
-                    Keycode::Escape => actions.push(AppAction::Stop),
                     Keycode::F8 => match *state {
                         AppState::Running => actions.push(AppAction::Pause),
                         AppState::Paused => actions.push(AppAction::Resume),

@@ -1,9 +1,12 @@
 mod action;
+pub mod constants;
 mod dialog;
 mod platform;
 mod session;
+mod settings;
 mod state;
 
+use clap::ArgMatches;
 use log::error;
 use sdl2::Sdl;
 use std::{
@@ -16,6 +19,7 @@ use std::{
 use crate::args::Args;
 use platform::Platform;
 use session::Session;
+use settings::Settings;
 
 pub use action::AppAction;
 pub use state::AppState;
@@ -23,21 +27,26 @@ pub use state::AppState;
 pub struct App {
     state: AppState,
     platform: Platform,
+    settings: Settings,
     session: Option<Session>,
     last_rom: Option<PathBuf>,
-    current_bios: Option<PathBuf>,
 }
 
 impl App {
-    pub fn new(args: &Args, sdl_context: &Sdl) -> Result<Self, Box<dyn Error + Send + Sync>> {
-        let platform = Platform::new(sdl_context, args)?;
+    pub fn new(
+        args: &Args,
+        matches: &ArgMatches,
+        sdl_context: &Sdl,
+    ) -> Result<Self, Box<dyn Error + Send + Sync>> {
+        let settings = Settings::load().merge_with_args(args, matches);
+        let platform = Platform::new(sdl_context, &settings, args.no_ui)?;
 
         Ok(Self {
             state: AppState::Idle,
             platform,
+            settings,
             session: None,
             last_rom: None,
-            current_bios: args.bios.clone(),
         })
     }
 
@@ -54,7 +63,7 @@ impl App {
                 match action {
                     AppAction::Quit => break 'running,
                     AppAction::LoadRom(path) => {
-                        let bios = self.current_bios.clone();
+                        let bios = self.settings.bios_path.clone();
                         if let Err(e) = self.load_game(&path, bios.as_deref()) {
                             error!("Failed to load ROM: {}", e);
                         }
@@ -67,6 +76,9 @@ impl App {
                         }
                     }
                     AppAction::Stop => self.stop_game(),
+                    AppAction::OpenSettingsModal => self.platform.ui_open_settings(&self.settings),
+                    AppAction::CloseSettingsModal => self.platform.ui_close_settings(),
+                    AppAction::SaveSettings(settings) => self.save_settings(settings),
                 }
             }
 
@@ -143,7 +155,7 @@ impl App {
         };
 
         let rom = session.rom_path.clone();
-        let bios = session.bios_path.clone();
+        let bios = self.settings.bios_path.clone();
 
         self.load_game(&rom, bios.as_deref())?;
 
@@ -157,5 +169,33 @@ impl App {
 
         self.session = None;
         self.state = AppState::Idle;
+    }
+
+    fn save_settings(&mut self, new_settings: Settings) {
+        let scale_changed = new_settings.scale != self.settings.scale;
+        if scale_changed {
+            if let Err(e) = self.platform.apply_scale(new_settings.scale) {
+                log::error!("Failed to apply scale: {}", e);
+                return;
+            }
+        }
+
+        let palette_changed = new_settings.palette != self.settings.palette;
+        if palette_changed {
+            self.platform.apply_palette(new_settings.palette);
+        }
+
+        let muted_changed = new_settings.muted != self.settings.muted;
+        if muted_changed {
+            self.platform.apply_muted(new_settings.muted);
+        }
+
+        let volume_changed = new_settings.volume != self.settings.volume;
+        if volume_changed {
+            self.platform.apply_volume(new_settings.volume);
+        }
+
+        self.settings = new_settings;
+        self.settings.save();
     }
 }

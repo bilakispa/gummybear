@@ -1,24 +1,28 @@
+mod settings_modal;
+
 use egui::Panel;
 use egui_sdl2::EguiCanvas;
 use sdl2::event::Event;
 use std::path::Path;
 
+use super::display::Display;
 use crate::app::{
     dialog,
     platform::layout::{STATUS_BAR_HEIGHT, TOOL_BAR_HEIGHT},
     AppAction, AppState,
 };
-
-use super::display::Display;
+use settings_modal::SettingsModal;
 
 pub struct Ui {
     canvas: EguiCanvas,
+    pub settings_modal: SettingsModal,
 }
 
 impl Ui {
     pub fn new(display: &Display) -> Self {
         Self {
             canvas: EguiCanvas::new(&display.canvas),
+            settings_modal: SettingsModal::default(),
         }
     }
 
@@ -35,6 +39,8 @@ impl Ui {
             Self::draw_tool_bar(ui, state, last_rom, &mut actions);
             Self::draw_status_bar(ui, state);
             Self::draw_main_area(ui, state, last_rom, &mut actions);
+
+            self.settings_modal.show(ui.ctx(), &mut actions);
         });
 
         actions
@@ -108,11 +114,17 @@ impl Ui {
                 let stop_enabled = matches!(state, AppState::Running | AppState::Paused);
                 if ui
                     .add_enabled(stop_enabled, egui::Button::new("⏹"))
-                    .on_hover_text("Stop (Esc)")
-                    .on_disabled_hover_text("Stop (Esc)")
+                    .on_hover_text("Stop")
+                    .on_disabled_hover_text("Stop")
                     .clicked()
                 {
                     actions.push(AppAction::Stop);
+                }
+
+                ui.separator();
+
+                if ui.button("⚙").on_hover_text("Settings").clicked() {
+                    actions.push(AppAction::OpenSettingsModal);
                 }
             })
         });
