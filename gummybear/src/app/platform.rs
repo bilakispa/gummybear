@@ -15,7 +15,7 @@ use gummybear_core::Core;
 
 use crate::{
     app::{settings::Settings, AppAction, AppState},
-    args::{Args, PaletteType},
+    args::PaletteType,
 };
 use audio::Audio;
 use display::Display;
@@ -31,11 +31,15 @@ pub struct Platform {
 }
 
 impl Platform {
-    pub fn new(sdl_context: &Sdl, args: &Args) -> Result<Self, Box<dyn Error + Send + Sync>> {
-        let layout = if args.no_ui {
-            Layout::without_ui(args.display.scale)
+    pub fn new(
+        sdl_context: &Sdl,
+        settings: &Settings,
+        no_ui: bool,
+    ) -> Result<Self, Box<dyn Error + Send + Sync>> {
+        let layout = if no_ui {
+            Layout::without_ui(settings.scale)
         } else {
-            Layout::with_ui(args.display.scale)
+            Layout::with_ui(settings.scale)
         };
         let (window_width, window_height) = layout.window_size;
 
@@ -46,15 +50,11 @@ impl Platform {
             .build()
             .map_err(|e| e.to_string())?;
 
-        let display = Display::new(window, &args.display, layout.game_rect)?;
-        let ui = if args.no_ui {
-            None
-        } else {
-            Some(Ui::new(&display))
-        };
+        let display = Display::new(window, settings.palette, layout.game_rect)?;
+        let ui = if no_ui { None } else { Some(Ui::new(&display)) };
 
         let audio_subsystem = sdl_context.audio()?;
-        let audio = Audio::new(audio_subsystem, &args.audio)?;
+        let audio = Audio::new(audio_subsystem, settings.muted, settings.volume)?;
 
         let event_pump = sdl_context.event_pump().map_err(|e| e.to_string())?;
         let input = Input::new(event_pump);

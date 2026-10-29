@@ -6,6 +6,7 @@ mod session;
 mod settings;
 mod state;
 
+use clap::ArgMatches;
 use log::error;
 use sdl2::Sdl;
 use std::{
@@ -32,13 +33,18 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(args: &Args, sdl_context: &Sdl) -> Result<Self, Box<dyn Error + Send + Sync>> {
-        let platform = Platform::new(sdl_context, args)?;
+    pub fn new(
+        args: &Args,
+        matches: &ArgMatches,
+        sdl_context: &Sdl,
+    ) -> Result<Self, Box<dyn Error + Send + Sync>> {
+        let settings = Settings::load().merge_with_args(args, matches);
+        let platform = Platform::new(sdl_context, &settings, args.no_ui)?;
 
         Ok(Self {
             state: AppState::Idle,
             platform,
-            settings: Settings::new(args),
+            settings,
             session: None,
             last_rom: None,
         })
@@ -190,5 +196,6 @@ impl App {
         }
 
         self.settings = new_settings;
+        self.settings.save();
     }
 }

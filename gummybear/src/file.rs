@@ -1,7 +1,8 @@
 use std::{
+    env::current_exe,
     fs::{self, File},
     io::{Error, Read},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 pub fn load_file<P: AsRef<Path>>(path: P) -> Result<Vec<u8>, Error> {
@@ -15,4 +16,11 @@ pub fn load_file<P: AsRef<Path>>(path: P) -> Result<Vec<u8>, Error> {
 
 pub fn save_file<P: AsRef<Path>>(path: P, data: &[u8]) -> Result<(), Error> {
     fs::write(path, data)
+}
+
+pub fn executable_directory() -> PathBuf {
+    current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."))
 }
