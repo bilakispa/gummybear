@@ -60,6 +60,12 @@ impl SettingsModal {
             ui.separator();
             ui.add_space(8.0);
 
+            draw_audio_section(ui, draft);
+
+            ui.add_space(8.0);
+            ui.separator();
+            ui.add_space(8.0);
+
             if ui.button("Save").clicked() {
                 actions.push(AppAction::SaveSettings(draft.clone()));
                 ui.close();
@@ -194,4 +200,24 @@ fn draw_palette_preview(ui: &mut Ui, palette: PaletteType) {
         Stroke::new(1.0, Color32::from_gray(60)),
         StrokeKind::Inside,
     );
+}
+
+fn draw_audio_section(ui: &mut Ui, draft: &mut Settings) {
+    ui.label(RichText::new("Audio").size(16.0));
+    ui.add_space(4.0);
+
+    ui.horizontal(|ui| {
+        ui.label("Volume:");
+
+        let volume_enabled = !draft.muted;
+        ui.add_enabled_ui(volume_enabled, |ui| {
+            ui.add(
+                Slider::new(&mut draft.volume, 0.0..=1.0)
+                    .show_value(true)
+                    .fixed_decimals(2),
+            );
+        });
+
+        ui.checkbox(&mut draft.muted, "Mute");
+    });
 }

@@ -106,6 +106,14 @@ impl Platform {
         self.display.set_palette(palette);
     }
 
+    pub fn apply_muted(&mut self, muted: bool) {
+        self.audio.muted = muted;
+    }
+
+    pub fn apply_volume(&mut self, volume: f32) {
+        self.audio.volume = volume;
+    }
+
     pub fn update_ui(&mut self, state: &AppState, last_rom: Option<&Path>) -> Vec<AppAction> {
         match &mut self.ui {
             Some(ui) => ui.update(state, last_rom),

@@ -179,6 +179,16 @@ impl App {
             self.platform.apply_palette(new_settings.palette);
         }
 
+        let muted_changed = new_settings.muted != self.settings.muted;
+        if muted_changed {
+            self.platform.apply_muted(new_settings.muted);
+        }
+
+        let volume_changed = new_settings.volume != self.settings.volume;
+        if volume_changed {
+            self.platform.apply_volume(new_settings.volume);
+        }
+
         self.settings = new_settings;
     }
 }
