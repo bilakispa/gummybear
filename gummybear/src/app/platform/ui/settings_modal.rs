@@ -1,9 +1,17 @@
-use egui::{Align, Button, Context, Frame, Id, Label, Layout, Margin, Modal, RichText, Slider, Ui};
+use clap::ValueEnum;
+use egui::{
+    pos2, vec2, Align, Button, Color32, ComboBox, Context, Frame, Grid, Id, Label, Layout, Margin,
+    Modal, Rect, RichText, Sense, Slider, Stroke, StrokeKind, Ui,
+};
 
-use crate::app::{
-    constants::{MAX_SCALE, MIN_SCALE},
-    dialog::pick_bios,
-    AppAction, Settings,
+use crate::{
+    app::{
+        constants::{MAX_SCALE, MIN_SCALE},
+        dialog::pick_bios,
+        platform::display::ScreenPalette,
+        AppAction, Settings,
+    },
+    args::PaletteType,
 };
 
 #[derive(Default)]
@@ -126,4 +134,64 @@ fn draw_display_section(ui: &mut Ui, draft: &mut Settings) {
         ui.label("Scale:");
         ui.add(Slider::new(&mut draft.scale, MIN_SCALE..=MAX_SCALE));
     });
+
+    ui.add_space(4.0);
+
+    ui.horizontal(|ui| {
+        ui.label("Palette:");
+
+        ComboBox::from_id_salt("palette_combo")
+            .selected_text(format!("{:?}", draft.palette))
+            .width(135.0)
+            .show_ui(ui, |ui| {
+                Grid::new("palette_grid")
+                    .num_columns(2)
+                    .spacing([8.0, 2.0])
+                    .show(ui, |ui| {
+                        for palette in PaletteType::value_variants() {
+                            let selected = *palette == draft.palette;
+                            if ui
+                                .selectable_label(selected, format!("{:?}", palette))
+                                .clicked()
+                            {
+                                draft.palette = *palette;
+                            }
+
+                            draw_palette_preview(ui, *palette);
+
+                            ui.end_row();
+                        }
+                    });
+            });
+
+        draw_palette_preview(ui, draft.palette);
+    });
+}
+
+fn draw_palette_preview(ui: &mut Ui, palette: PaletteType) {
+    let screen_palette: ScreenPalette = palette.into();
+
+    let cell = 18.0;
+    let total_width = cell * 5.0;
+    let (rect, _) = ui.allocate_exact_size(vec2(total_width, cell), Sense::hover());
+
+    let mut colors = Vec::with_capacity(5);
+    colors.push(screen_palette.off_color);
+    colors.extend_from_slice(&screen_palette.colors);
+
+    for (i, &[r, g, b]) in colors.iter().enumerate() {
+        let x = rect.min.x + ((i as f32) * cell);
+        let y = rect.min.y;
+        let cell_rect = Rect::from_min_size(pos2(x, y), vec2(cell, cell));
+
+        ui.painter()
+            .rect_filled(cell_rect, 0.0, Color32::from_rgb(r, g, b));
+    }
+
+    ui.painter().rect_stroke(
+        rect,
+        0.0,
+        Stroke::new(1.0, Color32::from_gray(60)),
+        StrokeKind::Inside,
+    );
 }

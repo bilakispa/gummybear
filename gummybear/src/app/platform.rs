@@ -15,7 +15,7 @@ use gummybear_core::Core;
 
 use crate::{
     app::{settings::Settings, AppAction, AppState},
-    args::Args,
+    args::{Args, PaletteType},
 };
 use audio::Audio;
 use display::Display;
@@ -100,6 +100,10 @@ impl Platform {
         self.display.resize(layout)?;
 
         Ok(())
+    }
+
+    pub fn apply_palette(&mut self, palette: PaletteType) {
+        self.display.set_palette(palette);
     }
 
     pub fn update_ui(&mut self, state: &AppState, last_rom: Option<&Path>) -> Vec<AppAction> {

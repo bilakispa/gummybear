@@ -9,8 +9,12 @@ use sdl2::{
 
 use gummybear_core::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
-use crate::{app::platform::layout::Layout, args::DisplayArgs};
-use screen_palette::ScreenPalette;
+use crate::{
+    app::platform::layout::Layout,
+    args::{DisplayArgs, PaletteType},
+};
+
+pub use screen_palette::ScreenPalette;
 
 const BYTES_PER_PIXEL: usize = 3;
 
@@ -103,5 +107,9 @@ impl Display {
         self.game_rect = layout.game_rect;
 
         Ok(())
+    }
+
+    pub fn set_palette(&mut self, palette: PaletteType) {
+        self.screen_palette = palette.into();
     }
 }

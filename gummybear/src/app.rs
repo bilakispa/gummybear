@@ -167,12 +167,16 @@ impl App {
 
     fn save_settings(&mut self, new_settings: Settings) {
         let scale_changed = new_settings.scale != self.settings.scale;
-
         if scale_changed {
             if let Err(e) = self.platform.apply_scale(new_settings.scale) {
                 log::error!("Failed to apply scale: {}", e);
                 return;
             }
+        }
+
+        let palette_changed = new_settings.palette != self.settings.palette;
+        if palette_changed {
+            self.platform.apply_palette(new_settings.palette);
         }
 
         self.settings = new_settings;
