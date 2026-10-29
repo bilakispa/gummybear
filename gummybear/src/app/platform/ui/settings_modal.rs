@@ -1,6 +1,10 @@
-use egui::{Align, Button, Context, Frame, Id, Label, Layout, Margin, Modal, RichText, Ui};
+use egui::{Align, Button, Context, Frame, Id, Label, Layout, Margin, Modal, RichText, Slider, Ui};
 
-use crate::app::{dialog::pick_bios, AppAction, Settings};
+use crate::app::{
+    constants::{MAX_SCALE, MIN_SCALE},
+    dialog::pick_bios,
+    AppAction, Settings,
+};
 
 #[derive(Default)]
 pub struct SettingsModal {
@@ -36,9 +40,17 @@ impl SettingsModal {
             });
             ui.add_space(8.0);
 
-            draw_bios_picker(ui, draft);
+            draw_bios_section(ui, draft);
 
+            ui.add_space(8.0);
             ui.separator();
+            ui.add_space(8.0);
+
+            draw_display_section(ui, draft);
+
+            ui.add_space(8.0);
+            ui.separator();
+            ui.add_space(8.0);
 
             if ui.button("Save").clicked() {
                 actions.push(AppAction::SaveSettings(draft.clone()));
@@ -52,7 +64,7 @@ impl SettingsModal {
     }
 }
 
-fn draw_bios_picker(ui: &mut Ui, draft: &mut Settings) {
+fn draw_bios_section(ui: &mut Ui, draft: &mut Settings) {
     let selected_bios = match &draft.bios_path {
         Some(p) => p
             .file_name()
@@ -61,7 +73,8 @@ fn draw_bios_picker(ui: &mut Ui, draft: &mut Settings) {
         None => "(none)".to_string(),
     };
 
-    ui.label("Boot ROM");
+    ui.label(RichText::new("Boot ROM").size(16.0));
+    ui.add_space(4.0);
 
     ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -102,5 +115,15 @@ fn draw_bios_picker(ui: &mut Ui, draft: &mut Settings) {
                     });
             });
         });
+    });
+}
+
+fn draw_display_section(ui: &mut Ui, draft: &mut Settings) {
+    ui.label(RichText::new("Display").size(16.0));
+    ui.add_space(4.0);
+
+    ui.horizontal(|ui| {
+        ui.label("Scale:");
+        ui.add(Slider::new(&mut draft.scale, MIN_SCALE..=MAX_SCALE));
     });
 }

@@ -9,7 +9,7 @@ use sdl2::{
 
 use gummybear_core::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
-use crate::args::DisplayArgs;
+use crate::{app::platform::layout::Layout, args::DisplayArgs};
 use screen_palette::ScreenPalette;
 
 const BYTES_PER_PIXEL: usize = 3;
@@ -90,5 +90,18 @@ impl Display {
 
     pub fn present(&mut self) {
         self.canvas.present();
+    }
+
+    pub fn resize(&mut self, layout: Layout) -> Result<(), String> {
+        let (width, height) = layout.window_size;
+
+        self.canvas
+            .window_mut()
+            .set_size(width, height)
+            .map_err(|e| e.to_string())?;
+
+        self.game_rect = layout.game_rect;
+
+        Ok(())
     }
 }

@@ -90,6 +90,18 @@ impl Platform {
         self.handle_platform_events(&events, state)
     }
 
+    pub fn apply_scale(&mut self, new_scale: u32) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let layout = if self.ui.is_some() {
+            Layout::with_ui(new_scale)
+        } else {
+            Layout::without_ui(new_scale)
+        };
+
+        self.display.resize(layout)?;
+
+        Ok(())
+    }
+
     pub fn update_ui(&mut self, state: &AppState, last_rom: Option<&Path>) -> Vec<AppAction> {
         match &mut self.ui {
             Some(ui) => ui.update(state, last_rom),

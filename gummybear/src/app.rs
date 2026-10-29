@@ -1,4 +1,5 @@
 mod action;
+pub mod constants;
 mod dialog;
 mod platform;
 mod session;
@@ -71,7 +72,7 @@ impl App {
                     AppAction::Stop => self.stop_game(),
                     AppAction::OpenSettingsModal => self.platform.ui_open_settings(&self.settings),
                     AppAction::CloseSettingsModal => self.platform.ui_close_settings(),
-                    AppAction::SaveSettings(settings) => self.settings = settings,
+                    AppAction::SaveSettings(settings) => self.save_settings(settings),
                 }
             }
 
@@ -162,5 +163,18 @@ impl App {
 
         self.session = None;
         self.state = AppState::Idle;
+    }
+
+    fn save_settings(&mut self, new_settings: Settings) {
+        let scale_changed = new_settings.scale != self.settings.scale;
+
+        if scale_changed {
+            if let Err(e) = self.platform.apply_scale(new_settings.scale) {
+                log::error!("Failed to apply scale: {}", e);
+                return;
+            }
+        }
+
+        self.settings = new_settings;
     }
 }
