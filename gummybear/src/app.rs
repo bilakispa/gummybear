@@ -175,7 +175,7 @@ impl App {
         let scale_changed = new_settings.scale != self.settings.scale;
         if scale_changed {
             if let Err(e) = self.platform.apply_scale(new_settings.scale) {
-                log::error!("Failed to apply scale: {}", e);
+                error!("Failed to apply scale: {}", e);
                 return;
             }
         }

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use super::display::Display;
 use crate::app::{
-    dialog,
+    dialog::pick_rom,
     platform::layout::{STATUS_BAR_HEIGHT, TOOL_BAR_HEIGHT},
     AppAction, AppState,
 };
@@ -61,7 +61,7 @@ impl Ui {
                 ui.set_height(TOOL_BAR_HEIGHT as f32);
 
                 if ui.button("🗁").on_hover_text("Load ROM").clicked() {
-                    if let Some(path) = dialog::pick_rom() {
+                    if let Some(path) = pick_rom() {
                         actions.push(AppAction::LoadRom(path));
                     }
                 }
@@ -189,7 +189,7 @@ impl Ui {
                     .button(egui::RichText::new("Load ROM").size(18.0))
                     .clicked()
                 {
-                    if let Some(path) = dialog::pick_rom() {
+                    if let Some(path) = pick_rom() {
                         actions.push(AppAction::LoadRom(path));
                     }
                 }
