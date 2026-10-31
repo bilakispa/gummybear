@@ -61,7 +61,8 @@ impl Ui {
                 ui.set_height(TOOL_BAR_HEIGHT as f32);
 
                 if ui.button("🗁").on_hover_text("Load ROM").clicked() {
-                    if let Some(path) = pick_rom() {
+                    let last_rom_dir = last_rom.and_then(|p| p.parent());
+                    if let Some(path) = pick_rom(last_rom_dir) {
                         actions.push(AppAction::LoadRom(path));
                     }
                 }
@@ -196,7 +197,8 @@ impl Ui {
                 ui.add_space(30.0);
 
                 if ui.button(RichText::new("Load ROM").size(18.0)).clicked() {
-                    if let Some(path) = pick_rom() {
+                    let last_rom_dir = last_rom.and_then(|p| p.parent());
+                    if let Some(path) = pick_rom(last_rom_dir) {
                         actions.push(AppAction::LoadRom(path));
                     }
                 }
