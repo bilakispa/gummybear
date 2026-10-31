@@ -1,4 +1,5 @@
 use clap::ArgMatches;
+use log::{error, warn};
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{read_to_string, write},
@@ -46,7 +47,7 @@ impl Settings {
         let content = match read_to_string(&path) {
             Ok(c) => c,
             Err(e) => {
-                log::warn!("Failed to read config {}: {}", path.display(), e);
+                warn!("Failed to read config {}: {}", path.display(), e);
                 return Self::default();
             }
         };
@@ -54,7 +55,7 @@ impl Settings {
         let parsed_settings = match from_str::<Settings>(&content) {
             Ok(s) => s,
             Err(e) => {
-                log::warn!("Failed to parse config {}: {}", path.display(), e);
+                warn!("Failed to parse config {}: {}", path.display(), e);
                 return Self::default();
             }
         };
@@ -68,13 +69,13 @@ impl Settings {
         let content = match to_string_pretty(self) {
             Ok(c) => c,
             Err(e) => {
-                log::error!("Failed to serialize settings: {}", e);
+                error!("Failed to serialize settings: {}", e);
                 return;
             }
         };
 
         if let Err(e) = write(&path, content) {
-            log::error!("Failed to write config {}: {}", path.display(), e);
+            error!("Failed to write config {}: {}", path.display(), e);
         }
     }
 

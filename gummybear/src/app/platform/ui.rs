@@ -1,13 +1,13 @@
 mod settings_modal;
 
-use egui::Panel;
+use egui::{Align, Button, Label, Layout, Panel, RichText};
 use egui_sdl2::EguiCanvas;
 use sdl2::event::Event;
 use std::path::Path;
 
 use super::display::Display;
 use crate::app::{
-    dialog,
+    dialog::pick_rom,
     platform::layout::{STATUS_BAR_HEIGHT, TOOL_BAR_HEIGHT},
     AppAction, AppState,
 };
@@ -37,7 +37,7 @@ impl Ui {
             ui.ctx().set_pixels_per_point(1.0);
 
             Self::draw_tool_bar(ui, state, last_rom, &mut actions);
-            Self::draw_status_bar(ui, state);
+            Self::draw_status_bar(ui, state, last_rom);
             Self::draw_main_area(ui, state, last_rom, &mut actions);
 
             self.settings_modal.show(ui.ctx(), &mut actions);
@@ -61,14 +61,15 @@ impl Ui {
                 ui.set_height(TOOL_BAR_HEIGHT as f32);
 
                 if ui.button("🗁").on_hover_text("Load ROM").clicked() {
-                    if let Some(path) = dialog::pick_rom() {
+                    let last_rom_dir = last_rom.and_then(|p| p.parent());
+                    if let Some(path) = pick_rom(last_rom_dir) {
                         actions.push(AppAction::LoadRom(path));
                     }
                 }
 
                 let reset_enabled = matches!(state, AppState::Running | AppState::Paused);
                 if ui
-                    .add_enabled(reset_enabled, egui::Button::new("↻"))
+                    .add_enabled(reset_enabled, Button::new("↻"))
                     .on_hover_text("Reset (F9)")
                     .on_disabled_hover_text("Reset (F9)")
                     .clicked()
@@ -87,7 +88,7 @@ impl Ui {
                 };
 
                 if ui
-                    .add_enabled(start_resume_enabled, egui::Button::new("⏵"))
+                    .add_enabled(start_resume_enabled, Button::new("⏵"))
                     .on_hover_text(start_resume_tooltip)
                     .on_disabled_hover_text(start_resume_tooltip)
                     .clicked()
@@ -103,7 +104,7 @@ impl Ui {
 
                 let pause_enabled = *state == AppState::Running;
                 if ui
-                    .add_enabled(pause_enabled, egui::Button::new("⏸"))
+                    .add_enabled(pause_enabled, Button::new("⏸"))
                     .on_hover_text("Pause (F8)")
                     .on_disabled_hover_text("Pause (F8)")
                     .clicked()
@@ -113,7 +114,7 @@ impl Ui {
 
                 let stop_enabled = matches!(state, AppState::Running | AppState::Paused);
                 if ui
-                    .add_enabled(stop_enabled, egui::Button::new("⏹"))
+                    .add_enabled(stop_enabled, Button::new("⏹"))
                     .on_hover_text("Stop")
                     .on_disabled_hover_text("Stop")
                     .clicked()
@@ -130,14 +131,26 @@ impl Ui {
         });
     }
 
-    fn draw_status_bar(ui: &mut egui::Ui, state: &AppState) {
-        let label = format!("{:?}", state);
-
+    fn draw_status_bar(ui: &mut egui::Ui, state: &AppState, last_rom: Option<&Path>) {
         Panel::bottom("status_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.set_height(STATUS_BAR_HEIGHT as f32);
 
-                ui.label(label);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.label(state.label());
+
+                    let title = match last_rom {
+                        Some(rom) => rom
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| rom.display().to_string()),
+                        None => "No ROM loaded".to_string(),
+                    };
+
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        ui.add(Label::new(title).truncate())
+                    });
+                });
             });
         });
     }
@@ -160,7 +173,7 @@ impl Ui {
 
                 match last_rom {
                     None => {
-                        ui.label(egui::RichText::new("No ROM loaded.").size(24.0));
+                        ui.label(RichText::new("No ROM loaded.").size(24.0));
                     }
                     Some(rom) => {
                         let filename = rom
@@ -169,15 +182,13 @@ impl Ui {
                             .unwrap_or_else(|| rom.display().to_string());
 
                         ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(format!("Last ROM: {}", filename)).size(24.0),
-                            )
-                            .truncate(),
+                            Label::new(RichText::new(format!("Last ROM: {}", filename)).size(24.0))
+                                .truncate(),
                         );
 
                         ui.add_space(10.0);
 
-                        if ui.button(egui::RichText::new("Start").size(18.0)).clicked() {
+                        if ui.button(RichText::new("Start").size(18.0)).clicked() {
                             actions.push(AppAction::LoadRom(rom.to_path_buf()));
                         }
                     }
@@ -185,11 +196,9 @@ impl Ui {
 
                 ui.add_space(30.0);
 
-                if ui
-                    .button(egui::RichText::new("Load ROM").size(18.0))
-                    .clicked()
-                {
-                    if let Some(path) = dialog::pick_rom() {
+                if ui.button(RichText::new("Load ROM").size(18.0)).clicked() {
+                    let last_rom_dir = last_rom.and_then(|p| p.parent());
+                    if let Some(path) = pick_rom(last_rom_dir) {
                         actions.push(AppAction::LoadRom(path));
                     }
                 }
