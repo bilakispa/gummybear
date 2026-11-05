@@ -44,11 +44,15 @@ impl Platform {
         let (window_width, window_height) = layout.window_size;
 
         let video = sdl_context.video().map_err(|e| e.to_string())?;
-        let window = video
+        #[allow(unused_mut)]
+        let mut window = video
             .window("GummyBear", window_width, window_height)
             .position_centered()
             .build()
             .map_err(|e| e.to_string())?;
+
+        #[cfg(not(target_os = "windows"))]
+        set_window_icon(&mut window);
 
         let display = Display::new(window, settings.palette, layout.game_rect)?;
         let ui = if no_ui { None } else { Some(Ui::new(&display)) };
@@ -165,4 +169,35 @@ impl Platform {
 
         actions
     }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn set_window_icon(window: &mut Window) {
+    use image::load_from_memory;
+    use log::warn;
+    use sdl2::{pixels::PixelFormatEnum, surface::Surface, video::Window};
+
+    const ICON_PNG: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.png"));
+
+    let img = match load_from_memory(ICON_PNG) {
+        Ok(img) => img.to_rgb8(),
+        Err(e) => {
+            warn!("Failed to decode icon.png: {}", e);
+            return;
+        }
+    };
+
+    let (width, height) = img.dimensions();
+    let mut rgba = img.into_raw();
+
+    let surface =
+        match Surface::from_data(&mut rgba, width, height, width * 4, PixelFormatEnum::RGBA32) {
+            Ok(s) => s,
+            Err(e) => {
+                warn!("Failed to create icon surface: {}", e);
+                return;
+            }
+        };
+
+    window.set_icon(surface);
 }
