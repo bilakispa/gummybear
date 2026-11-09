@@ -1,15 +1,18 @@
 mod mbc1;
+mod mbc3;
 mod rom_only;
 
 use log::warn;
 
 use super::header::{Header, MbcType};
 use mbc1::Mbc1;
+use mbc3::Mbc3;
 use rom_only::RomOnly;
 
 pub enum Mbc {
     RomOnly(RomOnly),
     Mbc1(Mbc1),
+    Mbc3(Mbc3),
 }
 
 impl Mbc {
@@ -20,6 +23,11 @@ impl Mbc {
             MbcType::RomOnly => Mbc::RomOnly(RomOnly::new(data)),
             MbcType::Mbc1 | MbcType::Mbc1Ram | MbcType::Mbc1RamBattery => {
                 Mbc::Mbc1(Mbc1::new(data, ram_size, save_data))
+            }
+            MbcType::Mbc3TimerBattery => Mbc::Mbc3(Mbc3::new(data)),
+            MbcType::Mbc3TimerRamBattery => Mbc::Mbc3(Mbc3::new(data)),
+            MbcType::Mbc3 | MbcType::Mbc3Ram | MbcType::Mbc3RamBattery => {
+                Mbc::Mbc3(Mbc3::new(data))
             }
             MbcType::Unsupported(code) => {
                 warn!(
@@ -35,6 +43,7 @@ impl Mbc {
         match self {
             Mbc::RomOnly(mbc) => mbc.read_byte(address),
             Mbc::Mbc1(mbc) => mbc.read_byte(address),
+            Mbc::Mbc3(mbc) => mbc.read_byte(address),
         }
     }
 
@@ -42,13 +51,15 @@ impl Mbc {
         match self {
             Mbc::RomOnly(mbc) => mbc.write_byte(address, value),
             Mbc::Mbc1(mbc) => mbc.write_byte(address, value),
+            Mbc::Mbc3(mbc) => mbc.write_byte(address, value),
         }
     }
 
     pub fn take_save_data(&mut self, force: bool) -> Option<&[u8]> {
         match self {
-            Mbc::Mbc1(mbc) => mbc.take_save_data(force),
             Mbc::RomOnly(_) => None,
+            Mbc::Mbc1(mbc) => mbc.take_save_data(force),
+            Mbc::Mbc3(mbc) => mbc.take_save_data(force),
         }
     }
 }
