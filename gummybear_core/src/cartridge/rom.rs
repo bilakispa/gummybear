@@ -7,6 +7,9 @@ const ROM_BANK_SIZE: usize = ROM_BANK0_ADDR_END - ROM_BANK0_ADDR_START + 1;
 pub const ROM_BANKN_ADDR_START: usize = 0x4000;
 pub const ROM_BANKN_ADDR_END: usize = 0x7FFF;
 
+pub const ROM_BANK_SELECT_ADDR_START: usize = 0x2000;
+pub const ROM_BANK_SELECT_ADDR_END: usize = 0x3FFF;
+
 pub struct Rom {
     data: Vec<u8>,
     bank_mask: usize,
