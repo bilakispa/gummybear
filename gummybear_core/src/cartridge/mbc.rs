@@ -24,10 +24,10 @@ impl Mbc {
             MbcType::Mbc1 | MbcType::Mbc1Ram | MbcType::Mbc1RamBattery => {
                 Mbc::Mbc1(Mbc1::new(data, ram_size, save_data))
             }
-            MbcType::Mbc3TimerBattery => Mbc::Mbc3(Mbc3::new(data)),
-            MbcType::Mbc3TimerRamBattery => Mbc::Mbc3(Mbc3::new(data)),
+            MbcType::Mbc3TimerBattery => Mbc::Mbc3(Mbc3::new(data, ram_size, save_data)),
+            MbcType::Mbc3TimerRamBattery => Mbc::Mbc3(Mbc3::new(data, ram_size, save_data)),
             MbcType::Mbc3 | MbcType::Mbc3Ram | MbcType::Mbc3RamBattery => {
-                Mbc::Mbc3(Mbc3::new(data))
+                Mbc::Mbc3(Mbc3::new(data, ram_size, save_data))
             }
             MbcType::Unsupported(code) => {
                 warn!(
