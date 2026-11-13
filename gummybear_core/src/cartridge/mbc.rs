@@ -25,10 +25,12 @@ impl Mbc {
                 Mbc::Mbc1(Mbc1::new(data, ram_size, save_data))
             }
             MbcType::Mbc3TimerBattery | MbcType::Mbc3TimerRamBattery => {
-                Mbc::Mbc3(Mbc3::new(data, ram_size, save_data, true))
+                let is_mbc30 = detect_mbc30(ram_size, data.len());
+                Mbc::Mbc3(Mbc3::new(data, ram_size, save_data, true, is_mbc30))
             }
             MbcType::Mbc3 | MbcType::Mbc3Ram | MbcType::Mbc3RamBattery => {
-                Mbc::Mbc3(Mbc3::new(data, ram_size, save_data, false))
+                let is_mbc30 = detect_mbc30(ram_size, data.len());
+                Mbc::Mbc3(Mbc3::new(data, ram_size, save_data, false, is_mbc30))
             }
             MbcType::Unsupported(code) => {
                 warn!(
@@ -69,4 +71,8 @@ impl Mbc {
             Mbc::Mbc3(mbc) => mbc.take_save_data(force),
         }
     }
+}
+
+fn detect_mbc30(ram_size: usize, rom_len: usize) -> bool {
+    ram_size == 64 * 1024 || rom_len > 2 * 1024 * 1024
 }

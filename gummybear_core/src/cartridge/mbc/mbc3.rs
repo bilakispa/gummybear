@@ -15,6 +15,7 @@ use bank_select::{BankSelect, BANK_SELECT_ADDR_END, BANK_SELECT_ADDR_START};
 use rtc::{Rtc, RTC_LATCH_ADDR_END, RTC_LATCH_ADDR_START, RTC_LATCH_TRIGGER};
 
 const ROM_BANK_MASK: u8 = 0x7F;
+const ROM_BANK_MASK_MBC30: u8 = 0xFF;
 const DEFAULT_BANK: u8 = 1;
 
 const RAM_ENABLE_ADDR_START: usize = 0x0000;
@@ -29,16 +30,24 @@ pub struct Mbc3 {
     rtc: Option<Rtc>,
     rom_bank: u8,
     bank_select: BankSelect,
+    is_mbc30: bool,
 }
 
 impl Mbc3 {
-    pub fn new(data: &[u8], ram_size: usize, save_data: Option<Vec<u8>>, has_rtc: bool) -> Self {
+    pub fn new(
+        data: &[u8],
+        ram_size: usize,
+        save_data: Option<Vec<u8>>,
+        has_rtc: bool,
+        is_mbc30: bool,
+    ) -> Self {
         Self {
             rom: Rom::new(data),
             ram: Ram::new(ram_size, save_data),
             rtc: if has_rtc { Some(Rtc::default()) } else { None },
             rom_bank: DEFAULT_BANK,
             bank_select: BankSelect::default(),
+            is_mbc30,
         }
     }
 
@@ -91,7 +100,13 @@ impl Mbc3 {
 
     #[inline]
     fn set_rom_bank(&mut self, value: u8) {
-        let mut bank = value & ROM_BANK_MASK;
+        let mask = if self.is_mbc30 {
+            ROM_BANK_MASK_MBC30
+        } else {
+            ROM_BANK_MASK
+        };
+
+        let mut bank = value & mask;
         if bank == 0 {
             bank = DEFAULT_BANK;
         }
