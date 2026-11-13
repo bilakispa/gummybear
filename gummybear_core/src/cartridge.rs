@@ -47,6 +47,12 @@ impl Cartridge {
         }
     }
 
+    pub fn step(&mut self, cpu_cycles: u16) {
+        if let Some(mbc) = &mut self.mbc {
+            mbc.step(cpu_cycles);
+        }
+    }
+
     pub fn take_save_data(&mut self, force: bool) -> Option<&[u8]> {
         self.mbc.as_mut()?.take_save_data(force)
     }

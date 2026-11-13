@@ -5,14 +5,12 @@ use super::super::{
     ram::{Ram, RAM_BANK_ADDR_END, RAM_BANK_ADDR_START},
     rom::{
         Rom, ROM_BANK0_ADDR_END, ROM_BANK0_ADDR_START, ROM_BANKN_ADDR_END, ROM_BANKN_ADDR_START,
+        ROM_BANK_SELECT_ADDR_END, ROM_BANK_SELECT_ADDR_START,
     },
 };
 use crate::UNUSED_BYTE;
 use bank_mode::{BankMode, BANK_MODE_SELECT_ADDR_END, BANK_MODE_SELECT_ADDR_START};
 use bank_select::{BankSelect, BANK_SELECT_ADDR_END, BANK_SELECT_ADDR_START};
-
-const ROM_BANK_SELECT_ADDR_START: usize = 0x2000;
-const ROM_BANK_SELECT_ADDR_END: usize = 0x3FFF;
 
 const ROM_BANK_MASK: u8 = 0x1F;
 const DEFAULT_BANK: u8 = 1;
@@ -60,17 +58,10 @@ impl Mbc1 {
     pub fn write_byte(&mut self, address: usize, value: u8) {
         match address {
             RAM_ENABLE_ADDR_START..=RAM_ENABLE_ADDR_END => {
-                self.ram
-                    .set_enabled((value & RAM_ENABLE_MASK) == RAM_ENABLED_VALUE);
+                let enabled = (value & RAM_ENABLE_MASK) == RAM_ENABLED_VALUE;
+                self.ram.set_enabled(enabled);
             }
-            ROM_BANK_SELECT_ADDR_START..=ROM_BANK_SELECT_ADDR_END => {
-                let mut bank = value & ROM_BANK_MASK;
-                if bank == 0 {
-                    bank = 1;
-                }
-
-                self.rom_bank = bank;
-            }
+            ROM_BANK_SELECT_ADDR_START..=ROM_BANK_SELECT_ADDR_END => self.set_rom_bank(value),
             BANK_SELECT_ADDR_START..=BANK_SELECT_ADDR_END => {
                 self.bank_select = value.into();
             }
@@ -97,6 +88,16 @@ impl Mbc1 {
 
     fn rom_bankn_index(&self) -> usize {
         self.bank_select.rom_high_bits() | (self.rom_bank as usize)
+    }
+
+    #[inline]
+    fn set_rom_bank(&mut self, value: u8) {
+        let mut bank = value & ROM_BANK_MASK;
+        if bank == 0 {
+            bank = DEFAULT_BANK;
+        }
+
+        self.rom_bank = bank;
     }
 
     fn ram_bank_index(&self) -> usize {

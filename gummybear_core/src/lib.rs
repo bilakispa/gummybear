@@ -181,10 +181,12 @@ impl Core {
             let mut timer = self.timer.borrow_mut();
             let mut joypad = self.joypad.borrow_mut();
             let mut serial = self.serial.borrow_mut();
+            let mut cartridge = self.cartridge.borrow_mut();
 
             ppu.step(cpu_cycles);
             apu.step(cpu_cycles);
             serial.step(cpu_cycles);
+            cartridge.step(cpu_cycles);
 
             if !self.cpu.stopped {
                 timer.step(cpu_cycles);
