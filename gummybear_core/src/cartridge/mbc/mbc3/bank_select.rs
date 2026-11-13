@@ -30,19 +30,3 @@ impl From<u8> for BankSelect {
         }
     }
 }
-
-impl BankSelect {
-    pub fn ram_bank(&self) -> Option<u8> {
-        match self {
-            BankSelect::Ram(bank) => Some(*bank),
-            BankSelect::Rtc(_) => None,
-        }
-    }
-
-    pub fn rtc_register(&self) -> Option<u8> {
-        match self {
-            BankSelect::Ram(_) => None,
-            BankSelect::Rtc(reg) => Some(*reg),
-        }
-    }
-}

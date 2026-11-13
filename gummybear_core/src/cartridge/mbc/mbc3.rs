@@ -1,8 +1,8 @@
 mod bank_select;
+mod rtc;
 
 use crate::{
     cartridge::{
-        mbc::mbc3::bank_select::{BANK_SELECT_ADDR_END, BANK_SELECT_ADDR_START},
         ram::{Ram, RAM_BANK_ADDR_END, RAM_BANK_ADDR_START},
         rom::{
             Rom, ROM_BANK0_ADDR_END, ROM_BANK0_ADDR_START, ROM_BANKN_ADDR_END,
@@ -11,7 +11,8 @@ use crate::{
     },
     UNUSED_BYTE,
 };
-use bank_select::BankSelect;
+use bank_select::{BankSelect, BANK_SELECT_ADDR_END, BANK_SELECT_ADDR_START};
+use rtc::{Rtc, RTC_LATCH_ADDR_END, RTC_LATCH_ADDR_START, RTC_LATCH_TRIGGER};
 
 const ROM_BANK_MASK: u8 = 0x7F;
 const DEFAULT_BANK: u8 = 1;
@@ -25,15 +26,17 @@ const RAM_ENABLED_VALUE: u8 = 0x0A;
 pub struct Mbc3 {
     rom: Rom,
     ram: Ram,
+    rtc: Option<Rtc>,
     rom_bank: u8,
     bank_select: BankSelect,
 }
 
 impl Mbc3 {
-    pub fn new(data: &[u8], ram_size: usize, save_data: Option<Vec<u8>>) -> Self {
+    pub fn new(data: &[u8], ram_size: usize, save_data: Option<Vec<u8>>, has_rtc: bool) -> Self {
         Self {
             rom: Rom::new(data),
             ram: Ram::new(ram_size, save_data),
+            rtc: if has_rtc { Some(Rtc::default()) } else { None },
             rom_bank: DEFAULT_BANK,
             bank_select: BankSelect::default(),
         }
@@ -60,8 +63,15 @@ impl Mbc3 {
             }
             ROM_BANK_SELECT_ADDR_START..=ROM_BANK_SELECT_ADDR_END => self.set_rom_bank(value),
             BANK_SELECT_ADDR_START..=BANK_SELECT_ADDR_END => self.bank_select = value.into(),
+            RTC_LATCH_ADDR_START..=RTC_LATCH_ADDR_END => self.latch_rtc(value),
             RAM_BANK_ADDR_START..=RAM_BANK_ADDR_END => self.write_ram(address, value),
             _ => {}
+        }
+    }
+
+    pub fn step(&mut self, cpu_cycles: u16) {
+        if let Some(rtc) = &mut self.rtc {
+            rtc.step(cpu_cycles);
         }
     }
 
@@ -90,15 +100,34 @@ impl Mbc3 {
     }
 
     fn read_ram(&self, address: usize) -> u8 {
-        match self.bank_select.ram_bank() {
-            Some(bank) => self.ram.read_bank(address, bank as usize),
-            None => UNUSED_BYTE,
+        match self.bank_select {
+            BankSelect::Ram(bank) => self.ram.read_bank(address, bank as usize),
+            BankSelect::Rtc(register) => {
+                let Some(rtc) = &self.rtc else {
+                    return UNUSED_BYTE;
+                };
+
+                rtc.read_byte(register)
+            }
         }
     }
 
     fn write_ram(&mut self, address: usize, value: u8) {
-        if let Some(bank) = self.bank_select.ram_bank() {
-            self.ram.write_bank(address, value, bank as usize);
+        match self.bank_select {
+            BankSelect::Ram(bank) => self.ram.write_bank(address, value, bank as usize),
+            BankSelect::Rtc(register) => {
+                if let Some(rtc) = &mut self.rtc {
+                    rtc.write_byte(register, value);
+                }
+            }
+        }
+    }
+
+    fn latch_rtc(&mut self, value: u8) {
+        if value == RTC_LATCH_TRIGGER {
+            if let Some(rtc) = &mut self.rtc {
+                rtc.latch();
+            }
         }
     }
 }

@@ -24,10 +24,11 @@ impl Mbc {
             MbcType::Mbc1 | MbcType::Mbc1Ram | MbcType::Mbc1RamBattery => {
                 Mbc::Mbc1(Mbc1::new(data, ram_size, save_data))
             }
-            MbcType::Mbc3TimerBattery => Mbc::Mbc3(Mbc3::new(data, ram_size, save_data)),
-            MbcType::Mbc3TimerRamBattery => Mbc::Mbc3(Mbc3::new(data, ram_size, save_data)),
+            MbcType::Mbc3TimerBattery | MbcType::Mbc3TimerRamBattery => {
+                Mbc::Mbc3(Mbc3::new(data, ram_size, save_data, true))
+            }
             MbcType::Mbc3 | MbcType::Mbc3Ram | MbcType::Mbc3RamBattery => {
-                Mbc::Mbc3(Mbc3::new(data, ram_size, save_data))
+                Mbc::Mbc3(Mbc3::new(data, ram_size, save_data, false))
             }
             MbcType::Unsupported(code) => {
                 warn!(
@@ -52,6 +53,12 @@ impl Mbc {
             Mbc::RomOnly(mbc) => mbc.write_byte(address, value),
             Mbc::Mbc1(mbc) => mbc.write_byte(address, value),
             Mbc::Mbc3(mbc) => mbc.write_byte(address, value),
+        }
+    }
+
+    pub fn step(&mut self, cpu_cycles: u16) {
+        if let Mbc::Mbc3(mbc) = self {
+            mbc.step(cpu_cycles);
         }
     }
 
