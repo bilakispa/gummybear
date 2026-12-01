@@ -35,7 +35,9 @@ impl Mbc {
                 let is_mbc30 = detect_mbc30(ram_size, data.len());
                 Mbc::Mbc3(Mbc3::new(data, ram_size, save_data, false, is_mbc30))
             }
-            MbcType::Mbc5 => Mbc::Mbc5(Mbc5::new(data)),
+            MbcType::Mbc5 | MbcType::Mbc5Ram | MbcType::Mbc5RamBattery => {
+                Mbc::Mbc5(Mbc5::new(data, ram_size, save_data))
+            }
             MbcType::Unsupported(code) => {
                 warn!(
                     "Unsupported MBC type: 0x{:02X}. Fallback to RomOnly type.",
@@ -75,7 +77,7 @@ impl Mbc {
             Mbc::RomOnly(_) => None,
             Mbc::Mbc1(mbc) => mbc.take_save_data(force),
             Mbc::Mbc3(mbc) => mbc.take_save_data(force),
-            Mbc::Mbc5(_) => None,
+            Mbc::Mbc5(mbc) => mbc.take_save_data(force),
         }
     }
 }
