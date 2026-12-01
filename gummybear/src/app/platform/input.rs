@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use gummybear_core::{Core, JoypadButton};
 
-pub use keybinds::Keybinds;
+pub use keybinds::{Binding, Keybinds};
 
 pub struct Input {
     event_pump: EventPump,
@@ -47,5 +47,9 @@ impl Input {
                 _ => {}
             }
         }
+    }
+
+    pub fn set_keybinds(&mut self, keybinds: &Keybinds) {
+        self.keymap = keybinds.to_map();
     }
 }

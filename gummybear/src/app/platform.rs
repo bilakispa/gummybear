@@ -120,6 +120,10 @@ impl Platform {
         self.audio.volume = volume;
     }
 
+    pub fn apply_keybinds(&mut self, keybinds: &Keybinds) {
+        self.input.set_keybinds(keybinds);
+    }
+
     pub fn update_ui(&mut self, state: &AppState, last_rom: Option<&Path>) -> Vec<AppAction> {
         match &mut self.ui {
             Some(ui) => ui.update(state, last_rom),

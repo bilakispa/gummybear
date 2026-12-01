@@ -3,12 +3,13 @@ use egui::{
     pos2, vec2, Align, Button, Color32, ComboBox, Context, Frame, Grid, Id, Label, Layout, Margin,
     Modal, Rect, RichText, Sense, Slider, Stroke, StrokeKind, Ui,
 };
+use sdl2::event::Event;
 
 use crate::{
     app::{
         constants::{MAX_SCALE, MIN_SCALE},
         dialog::pick_bios,
-        platform::display::ScreenPalette,
+        platform::{display::ScreenPalette, input::Binding},
         AppAction, Settings,
     },
     args::PaletteType,
@@ -18,17 +19,44 @@ use crate::{
 pub struct SettingsModal {
     open: bool,
     draft: Option<Settings>,
+    pending_rebind: Option<Binding>,
 }
 
 impl SettingsModal {
     pub fn open(&mut self, settings: &Settings) {
         self.open = true;
         self.draft = Some(settings.clone());
+        self.pending_rebind = None;
     }
 
     pub fn close(&mut self) {
         self.open = false;
         self.draft = None;
+        self.pending_rebind = None;
+    }
+
+    pub fn try_capture_key(&mut self, event: &Event) -> bool {
+        let Some(binding) = self.pending_rebind else {
+            return false;
+        };
+
+        let Some(draft) = &mut self.draft else {
+            return false;
+        };
+
+        match event {
+            Event::KeyDown {
+                keycode: Some(keycode),
+                repeat: false,
+                ..
+            } => {
+                draft.keybinds.rebind(binding, *keycode);
+                self.pending_rebind = None;
+                true
+            }
+            Event::KeyDown { repeat: true, .. } => true,
+            _ => false,
+        }
     }
 
     pub fn show(&mut self, ctx: &Context, actions: &mut Vec<AppAction>) {
@@ -49,22 +77,14 @@ impl SettingsModal {
             ui.add_space(8.0);
 
             draw_bios_section(ui, draft);
-
-            ui.add_space(8.0);
-            ui.separator();
-            ui.add_space(8.0);
-
+            section_separator(ui);
             draw_display_section(ui, draft);
-
-            ui.add_space(8.0);
-            ui.separator();
-            ui.add_space(8.0);
-
+            section_separator(ui);
             draw_audio_section(ui, draft);
+            section_separator(ui);
+            draw_keybinds_section(ui, draft, &mut self.pending_rebind);
 
-            ui.add_space(8.0);
-            ui.separator();
-            ui.add_space(8.0);
+            section_separator(ui);
 
             if ui.button("Save").clicked() {
                 actions.push(AppAction::SaveSettings(draft.clone()));
@@ -76,6 +96,12 @@ impl SettingsModal {
             actions.push(AppAction::CloseSettingsModal);
         }
     }
+}
+
+fn section_separator(ui: &mut Ui) {
+    ui.add_space(8.0);
+    ui.separator();
+    ui.add_space(8.0);
 }
 
 fn draw_bios_section(ui: &mut Ui, draft: &mut Settings) {
@@ -220,4 +246,38 @@ fn draw_audio_section(ui: &mut Ui, draft: &mut Settings) {
 
         ui.checkbox(&mut draft.muted, "Mute");
     });
+}
+
+fn draw_keybinds_section(ui: &mut Ui, draft: &mut Settings, pending_rebind: &mut Option<Binding>) {
+    ui.label(RichText::new("Keybinds").size(16.0));
+    ui.add_space(4.0);
+
+    Grid::new("keybinds_grid")
+        .num_columns(2)
+        .spacing([12.0, 4.0])
+        .show(ui, |ui| {
+            for binding in Binding::ALL {
+                ui.label(binding.label());
+
+                let is_pending = *pending_rebind == Some(binding);
+                let button_text = if is_pending {
+                    "Press a key…".to_string()
+                } else {
+                    draft.keybinds.get(binding).name()
+                };
+
+                let mut keybind_button = Button::new(RichText::new(button_text).monospace());
+                if is_pending {
+                    keybind_button = keybind_button.fill(ui.visuals().selection.bg_fill);
+                }
+
+                let response = ui.add_sized([140.0, 22.0], keybind_button);
+
+                if response.clicked() {
+                    *pending_rebind = if is_pending { None } else { Some(binding) };
+                }
+
+                ui.end_row();
+            }
+        });
 }

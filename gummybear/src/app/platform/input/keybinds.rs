@@ -1,3 +1,5 @@
+mod binding;
+
 use log::warn;
 use sdl2::keyboard::Keycode;
 use serde::{Deserialize, Serialize};
@@ -10,7 +12,9 @@ use crate::app::constants::{
     DEFAULT_KEY_SELECT, DEFAULT_KEY_START, DEFAULT_KEY_UP,
 };
 
-#[derive(Clone)]
+pub use binding::Binding;
+
+#[derive(Clone, PartialEq)]
 pub struct Keybinds {
     pub up: Keycode,
     pub down: Keycode,
@@ -58,6 +62,49 @@ impl Keybinds {
             (self.select, JoypadButton::Action(ActionButton::Select)),
             (self.start, JoypadButton::Action(ActionButton::Start)),
         ])
+    }
+
+    pub fn get(&self, binding: Binding) -> Keycode {
+        match binding {
+            Binding::Up => self.up,
+            Binding::Down => self.down,
+            Binding::Left => self.left,
+            Binding::Right => self.right,
+            Binding::A => self.a,
+            Binding::B => self.b,
+            Binding::Select => self.select,
+            Binding::Start => self.start,
+        }
+    }
+
+    pub fn set(&mut self, binding: Binding, key: Keycode) {
+        match binding {
+            Binding::Up => self.up = key,
+            Binding::Down => self.down = key,
+            Binding::Left => self.left = key,
+            Binding::Right => self.right = key,
+            Binding::A => self.a = key,
+            Binding::B => self.b = key,
+            Binding::Select => self.select = key,
+            Binding::Start => self.start = key,
+        }
+    }
+
+    pub fn rebind(&mut self, binding: Binding, key: Keycode) {
+        if let Some(previous) = self.owner_of(key) {
+            if previous != binding {
+                let displaced = self.get(binding);
+                self.set(previous, displaced);
+            }
+        }
+
+        self.set(binding, key);
+    }
+
+    fn owner_of(&self, key: Keycode) -> Option<Binding> {
+        Binding::ALL
+            .into_iter()
+            .find(|&binding| self.get(binding) == key)
     }
 }
 
