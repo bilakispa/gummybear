@@ -23,6 +23,8 @@ use input::Input;
 use layout::Layout;
 use ui::Ui;
 
+pub use input::Keybinds;
+
 pub struct Platform {
     pub display: Display,
     pub ui: Option<Ui>,
@@ -61,7 +63,7 @@ impl Platform {
         let audio = Audio::new(audio_subsystem, settings.muted, settings.volume)?;
 
         let event_pump = sdl_context.event_pump().map_err(|e| e.to_string())?;
-        let input = Input::new(event_pump);
+        let input = Input::new(event_pump, &settings.keybinds);
 
         Ok(Self {
             display,
