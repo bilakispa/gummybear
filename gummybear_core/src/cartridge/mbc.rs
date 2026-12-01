@@ -1,5 +1,6 @@
 mod mbc1;
 mod mbc3;
+mod mbc5;
 mod rom_only;
 
 use log::warn;
@@ -7,12 +8,14 @@ use log::warn;
 use super::header::{Header, MbcType};
 use mbc1::Mbc1;
 use mbc3::Mbc3;
+use mbc5::Mbc5;
 use rom_only::RomOnly;
 
 pub enum Mbc {
     RomOnly(RomOnly),
     Mbc1(Mbc1),
     Mbc3(Mbc3),
+    Mbc5(Mbc5),
 }
 
 impl Mbc {
@@ -32,6 +35,7 @@ impl Mbc {
                 let is_mbc30 = detect_mbc30(ram_size, data.len());
                 Mbc::Mbc3(Mbc3::new(data, ram_size, save_data, false, is_mbc30))
             }
+            MbcType::Mbc5 => Mbc::Mbc5(Mbc5::new(data)),
             MbcType::Unsupported(code) => {
                 warn!(
                     "Unsupported MBC type: 0x{:02X}. Fallback to RomOnly type.",
@@ -47,6 +51,7 @@ impl Mbc {
             Mbc::RomOnly(mbc) => mbc.read_byte(address),
             Mbc::Mbc1(mbc) => mbc.read_byte(address),
             Mbc::Mbc3(mbc) => mbc.read_byte(address),
+            Mbc::Mbc5(mbc) => mbc.read_byte(address),
         }
     }
 
@@ -55,6 +60,7 @@ impl Mbc {
             Mbc::RomOnly(mbc) => mbc.write_byte(address, value),
             Mbc::Mbc1(mbc) => mbc.write_byte(address, value),
             Mbc::Mbc3(mbc) => mbc.write_byte(address, value),
+            Mbc::Mbc5(mbc) => mbc.write_byte(address, value),
         }
     }
 
@@ -69,6 +75,7 @@ impl Mbc {
             Mbc::RomOnly(_) => None,
             Mbc::Mbc1(mbc) => mbc.take_save_data(force),
             Mbc::Mbc3(mbc) => mbc.take_save_data(force),
+            Mbc::Mbc5(_) => None,
         }
     }
 }
