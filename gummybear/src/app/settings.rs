@@ -8,7 +8,10 @@ use std::{
 use toml::{from_str, to_string_pretty};
 
 use crate::{
-    app::constants::{DEFAULT_MUTED, DEFAULT_PALETTE, DEFAULT_SCALE, DEFAULT_VOLUME},
+    app::{
+        constants::{DEFAULT_MUTED, DEFAULT_PALETTE, DEFAULT_SCALE, DEFAULT_VOLUME},
+        platform::Keybinds,
+    },
     args::{Args, PaletteType},
     file::executable_directory,
 };
@@ -16,12 +19,14 @@ use crate::{
 const CONFIG_FILE: &str = "config.toml";
 
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub bios_path: Option<PathBuf>,
     pub scale: u32,
     pub palette: PaletteType,
     pub muted: bool,
     pub volume: f32,
+    pub keybinds: Keybinds,
 }
 
 impl Default for Settings {
@@ -32,6 +37,7 @@ impl Default for Settings {
             palette: DEFAULT_PALETTE,
             muted: DEFAULT_MUTED,
             volume: DEFAULT_VOLUME,
+            keybinds: Keybinds::default(),
         }
     }
 }

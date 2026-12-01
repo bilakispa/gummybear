@@ -195,6 +195,11 @@ impl App {
             self.platform.apply_volume(new_settings.volume);
         }
 
+        let keybinds_changed = new_settings.keybinds != self.settings.keybinds;
+        if keybinds_changed {
+            self.platform.apply_keybinds(&new_settings.keybinds);
+        }
+
         self.settings = new_settings;
         self.settings.save();
     }

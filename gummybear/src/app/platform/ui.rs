@@ -27,6 +27,10 @@ impl Ui {
     }
 
     pub fn on_event(&mut self, display: &Display, event: &Event) {
+        if self.settings_modal.try_capture_key(event) {
+            return;
+        }
+
         let _ = self.canvas.on_event(&display.canvas, event);
     }
 

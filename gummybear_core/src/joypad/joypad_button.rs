@@ -16,6 +16,7 @@ pub enum ActionButton {
     Start,
 }
 
+#[derive(Clone, Copy)]
 pub enum JoypadButton {
     Directional(DirectionalButton),
     Action(ActionButton),
