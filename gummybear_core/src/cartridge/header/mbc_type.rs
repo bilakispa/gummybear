@@ -12,6 +12,9 @@ pub enum MbcType {
     Mbc5,
     Mbc5Ram,
     Mbc5RamBattery,
+    Mbc5Rumble,
+    Mbc5RumbleRam,
+    Mbc5RumbleRamBattery,
     Unsupported(u8),
 }
 
@@ -30,6 +33,9 @@ impl From<u8> for MbcType {
             0x19 => MbcType::Mbc5,
             0x1A => MbcType::Mbc5Ram,
             0x1B => MbcType::Mbc5RamBattery,
+            0x1C => MbcType::Mbc5Rumble,
+            0x1D => MbcType::Mbc5RumbleRam,
+            0x1E => MbcType::Mbc5RumbleRamBattery,
             other => MbcType::Unsupported(other),
         }
     }

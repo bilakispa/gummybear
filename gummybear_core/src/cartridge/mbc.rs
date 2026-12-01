@@ -36,7 +36,10 @@ impl Mbc {
                 Mbc::Mbc3(Mbc3::new(data, ram_size, save_data, false, is_mbc30))
             }
             MbcType::Mbc5 | MbcType::Mbc5Ram | MbcType::Mbc5RamBattery => {
-                Mbc::Mbc5(Mbc5::new(data, ram_size, save_data))
+                Mbc::Mbc5(Mbc5::new(data, ram_size, save_data, false))
+            }
+            MbcType::Mbc5Rumble | MbcType::Mbc5RumbleRam | MbcType::Mbc5RumbleRamBattery => {
+                Mbc::Mbc5(Mbc5::new(data, ram_size, save_data, true))
             }
             MbcType::Unsupported(code) => {
                 warn!(
@@ -78,6 +81,15 @@ impl Mbc {
             Mbc::Mbc1(mbc) => mbc.take_save_data(force),
             Mbc::Mbc3(mbc) => mbc.take_save_data(force),
             Mbc::Mbc5(mbc) => mbc.take_save_data(force),
+        }
+    }
+
+    // Entry point when rumble will be supported
+    #[allow(dead_code)]
+    pub fn is_rumble_active(&self) -> bool {
+        match self {
+            Mbc::Mbc5(mbc) => mbc.is_rumble_active(),
+            _ => false,
         }
     }
 }
