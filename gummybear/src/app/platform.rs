@@ -178,15 +178,15 @@ impl Platform {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn set_window_icon(window: &mut Window) {
+fn set_window_icon(window: &mut sdl2::video::Window) {
     use image::load_from_memory;
     use log::warn;
-    use sdl2::{pixels::PixelFormatEnum, surface::Surface, video::Window};
+    use sdl2::{pixels::PixelFormatEnum, surface::Surface};
 
     const ICON_PNG: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.png"));
 
     let img = match load_from_memory(ICON_PNG) {
-        Ok(img) => img.to_rgb8(),
+        Ok(img) => img.to_rgba8(),
         Err(e) => {
             warn!("Failed to decode icon.png: {}", e);
             return;
