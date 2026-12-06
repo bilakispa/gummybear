@@ -73,18 +73,25 @@ impl Timer {
     }
 
     pub fn step(&mut self, cpu_cycles: u16) {
+        if !self.tac.enabled {
+            self.div.step(cpu_cycles);
+            return;
+        }
+
         let div_mask = self.tac.clock_select.to_div_mask();
 
-        let prev_clock_bit_high = self.div.is_clock_bit_high(div_mask);
-        self.div.step(cpu_cycles);
-        let curr_clock_bit_high = self.div.is_clock_bit_high(div_mask);
+        for _ in 0..cpu_cycles {
+            let prev_clock_bit_high = self.div.is_clock_bit_high(div_mask);
+            self.div.step(cpu_cycles);
+            let curr_clock_bit_high = self.div.is_clock_bit_high(div_mask);
 
-        let falling_edge_detected = prev_clock_bit_high && !curr_clock_bit_high;
+            let falling_edge_detected = prev_clock_bit_high && !curr_clock_bit_high;
 
-        if self.tac.enabled && falling_edge_detected {
-            let overflow = self.counter.increment();
-            if overflow {
-                self.interrupt_queue.raise(InterruptSource::Timer);
+            if falling_edge_detected {
+                let overflow = self.counter.increment();
+                if overflow {
+                    self.interrupt_queue.raise(InterruptSource::Timer);
+                }
             }
         }
     }
