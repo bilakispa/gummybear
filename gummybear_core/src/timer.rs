@@ -82,7 +82,7 @@ impl Timer {
 
         for _ in 0..cpu_cycles {
             let prev_clock_bit_high = self.div.is_clock_bit_high(div_mask);
-            self.div.step(cpu_cycles);
+            self.div.step(1);
             let curr_clock_bit_high = self.div.is_clock_bit_high(div_mask);
 
             let falling_edge_detected = prev_clock_bit_high && !curr_clock_bit_high;
