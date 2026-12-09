@@ -513,7 +513,7 @@ fn bit(
 
     let (cycles, value) = match target {
         BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+        BitOpTarget::HLIndirect => (12, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
     };
 
     let mask = 1 << bit as u8;

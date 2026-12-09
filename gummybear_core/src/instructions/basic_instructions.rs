@@ -535,7 +535,7 @@ fn ld_word(
     let (cycles, value) = match source {
         LDWordSource::HL => (8, cpu.registers.hl.into()),
         LDWordSource::SP => (20, cpu.registers.sp),
-        LDWordSource::Immediate => (16, read_word_from_pc(cpu, mmu)),
+        LDWordSource::Immediate => (12, read_word_from_pc(cpu, mmu)),
     };
 
     match target {
@@ -1070,7 +1070,7 @@ fn ret(
 
     let mut cycles = 8;
     if should_return {
-        cycles = 20;
+        cycles = if condition.is_some() { 20 } else { 16 };
         cpu.registers.pc = pop_from_stack(cpu, mmu);
     }
 
@@ -1083,7 +1083,7 @@ fn reti(cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
     cpu.registers.pc = pop_from_stack(cpu, mmu);
     cpu.ime.enable();
 
-    Ok(20)
+    Ok(16)
 }
 
 #[derive(Clone, Copy)]
