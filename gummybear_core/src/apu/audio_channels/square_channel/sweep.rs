@@ -2,12 +2,14 @@ mod sweep_direction;
 mod sweep_settings;
 
 use super::super::period_control::MAX_PERIOD_VALUE;
+use sweep_direction::SweepDirection;
 use sweep_settings::SweepSettings;
 
 #[derive(Default)]
 pub struct Sweep {
     pub enabled: bool,
     pub overflow: bool,
+    negate_used: bool,
     sweep_settings: SweepSettings,
     timer: u8,
     shadow_period: u16,
@@ -20,6 +22,10 @@ impl Sweep {
 
     pub fn write_byte(&mut self, value: u8) {
         self.sweep_settings = value.into();
+    }
+
+    pub fn exited_negate(&self) -> bool {
+        self.negate_used && self.sweep_settings.direction == SweepDirection::Increase
     }
 
     pub fn tick(&mut self) -> Option<u16> {
@@ -54,6 +60,7 @@ impl Sweep {
     pub fn trigger(&mut self, initial_period: u16) {
         self.shadow_period = initial_period;
         self.overflow = false;
+        self.negate_used = false;
 
         let pace = self.sweep_settings.pace;
         let individual_step = self.sweep_settings.individual_step;
@@ -70,12 +77,13 @@ impl Sweep {
         let step = self.sweep_settings.individual_step;
         let delta = self.shadow_period >> step;
 
-        let next_period =
-            if self.sweep_settings.direction == sweep_direction::SweepDirection::Decrease {
+        let next_period = match self.sweep_settings.direction {
+            SweepDirection::Increase => self.shadow_period.wrapping_add(delta),
+            SweepDirection::Decrease => {
+                self.negate_used = true;
                 self.shadow_period.saturating_sub(delta)
-            } else {
-                self.shadow_period.wrapping_add(delta)
-            };
+            }
+        };
 
         if next_period >= MAX_PERIOD_VALUE {
             self.enabled = false;
