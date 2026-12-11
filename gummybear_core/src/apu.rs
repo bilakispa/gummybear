@@ -49,8 +49,7 @@ pub struct Apu {
 impl Default for Apu {
     fn default() -> Self {
         let audio_channels = AudioChannels::default();
-        let (channel_1_enabled, channel_2_enabled, channel_3_enabled, channel_4_enabled) =
-            audio_channels.enabled_handles();
+        let sound_status = SoundStatus::new(audio_channels.enabled_handles());
 
         Self {
             sample_buffer: SampleBuffer::default(),
@@ -58,12 +57,7 @@ impl Default for Apu {
             audio_channels,
             master_volume: MasterVolume::default(),
             sound_panning: SoundPanning::default(),
-            sound_status: SoundStatus::new(
-                channel_1_enabled,
-                channel_2_enabled,
-                channel_3_enabled,
-                channel_4_enabled,
-            ),
+            sound_status,
         }
     }
 }
@@ -167,14 +161,14 @@ impl Apu {
     }
 
     fn power_down(&mut self) {
-        self.master_volume = MasterVolume::default();
-        self.sound_panning = SoundPanning::default();
-        self.sound_status.clear_channel_flags();
+        self.sample_buffer.clear();
 
         self.frame_sequencer = FrameSequencer::default();
 
-        self.audio_channels = AudioChannels::default();
+        self.audio_channels.power_down();
 
-        self.sample_buffer.clear();
+        self.master_volume = MasterVolume::default();
+        self.sound_panning = SoundPanning::default();
+        self.sound_status = SoundStatus::new(self.audio_channels.enabled_handles());
     }
 }

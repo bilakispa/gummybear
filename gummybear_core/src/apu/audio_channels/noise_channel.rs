@@ -28,6 +28,10 @@ pub struct NoiseChannel {
 }
 
 impl NoiseChannel {
+    pub fn power_down(&mut self) {
+        *self = Self::default();
+    }
+
     pub fn read_byte(&self, offset: usize) -> u8 {
         match offset {
             NRX0_OFFSET => UNUSED_BYTE,

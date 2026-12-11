@@ -32,6 +32,13 @@ impl SquareChannel {
         self
     }
 
+    pub fn power_down(&mut self) {
+        *self = Self {
+            sweep: self.sweep.as_ref().map(|_| Sweep::default()),
+            ..Self::default()
+        };
+    }
+
     pub fn read_byte(&self, offset: usize) -> u8 {
         match offset {
             NRX0_OFFSET => self
