@@ -1,12 +1,15 @@
 const VOLUME_BIT_MASK: u8 = 0b111;
-const VIN_BIT_MASK: u8 = 0b1000;
+const VIN_BIT_SHIFT: u8 = 3;
+const VIN_BIT_MASK: u8 = 1 << VIN_BIT_SHIFT;
 
 const RIGHT_SHIFT: u8 = 0;
 const LEFT_SHIFT: u8 = 4;
 
 const VOLUME_RIGHT_MASK: u8 = VOLUME_BIT_MASK << RIGHT_SHIFT;
+const VIN_RIGHT_SHIFT: u8 = VIN_BIT_SHIFT + RIGHT_SHIFT;
 const VIN_RIGHT_MASK: u8 = VIN_BIT_MASK << RIGHT_SHIFT;
 const VOLUME_LEFT_MASK: u8 = VOLUME_BIT_MASK << LEFT_SHIFT;
+const VIN_LEFT_SHIFT: u8 = VIN_BIT_SHIFT + LEFT_SHIFT;
 const VIN_LEFT_MASK: u8 = VIN_BIT_MASK << LEFT_SHIFT;
 
 const MIN_GAIN: f32 = 1.0;
@@ -36,9 +39,9 @@ impl From<MasterVolume> for u8 {
         let mut result = 0;
 
         result |= (master_volume.volume_right << RIGHT_SHIFT) & VOLUME_RIGHT_MASK;
-        result |= ((master_volume.vin_right as u8) << RIGHT_SHIFT) & VIN_RIGHT_MASK;
+        result |= ((master_volume.vin_right as u8) << VIN_RIGHT_SHIFT) & VIN_RIGHT_MASK;
         result |= (master_volume.volume_left << LEFT_SHIFT) & VOLUME_LEFT_MASK;
-        result |= ((master_volume.vin_left as u8) << LEFT_SHIFT) & VIN_LEFT_MASK;
+        result |= ((master_volume.vin_left as u8) << VIN_LEFT_SHIFT) & VIN_LEFT_MASK;
 
         result
     }
