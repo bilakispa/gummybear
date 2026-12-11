@@ -23,25 +23,28 @@ impl Sweep {
     }
 
     pub fn tick(&mut self) -> Option<u16> {
-        if !self.enabled || self.sweep_settings.pace == 0 {
+        if !self.enabled {
             return None;
         }
 
+        self.timer -= 1;
         if self.timer > 0 {
-            self.timer -= 1;
+            return None;
         }
 
-        if self.timer == 0 {
-            self.timer = self.sweep_settings.timer_reload_value();
+        self.timer = self.sweep_settings.timer_reload_value();
 
-            if let Some(next_period) = self.calculate_next_period() {
-                if self.sweep_settings.individual_step > 0 {
-                    self.shadow_period = next_period;
+        if self.sweep_settings.pace == 0 {
+            return None;
+        }
 
-                    self.calculate_next_period();
+        if let Some(next_period) = self.calculate_next_period() {
+            if self.sweep_settings.individual_step > 0 {
+                self.shadow_period = next_period;
 
-                    return Some(next_period);
-                }
+                self.calculate_next_period();
+
+                return Some(next_period);
             }
         }
 
