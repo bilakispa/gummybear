@@ -58,6 +58,10 @@ impl SquareChannel {
             NRX0_OFFSET => {
                 if let Some(sweep) = self.sweep.as_mut() {
                     sweep.write_byte(value);
+
+                    if sweep.exited_negate() {
+                        self.enabled.set(false);
+                    }
                 }
             }
             NRX1_OFFSET => {
