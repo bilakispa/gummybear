@@ -1,5 +1,7 @@
 use std::{cell::Cell, rc::Rc};
 
+use super::audio_channels::ChannelEnableFlags;
+
 const UNUSED_BITS_MASK: u8 = 0b0111_0000;
 
 const CHANNEL_1_ENABLED_SHIFT: u8 = 0;
@@ -19,12 +21,10 @@ pub struct SoundStatus {
 }
 
 impl SoundStatus {
-    pub fn new(
-        channel_1_enabled: Rc<Cell<bool>>,
-        channel_2_enabled: Rc<Cell<bool>>,
-        channel_3_enabled: Rc<Cell<bool>>,
-        channel_4_enabled: Rc<Cell<bool>>,
-    ) -> Self {
+    pub fn new(channel_handles: ChannelEnableFlags) -> Self {
+        let (channel_1_enabled, channel_2_enabled, channel_3_enabled, channel_4_enabled) =
+            channel_handles;
+
         Self {
             enabled: false,
             channel_1_enabled,
@@ -50,12 +50,5 @@ impl SoundStatus {
 
     pub fn write_byte(&mut self, value: u8) {
         self.enabled = (value & ENABLED_MASK) != 0;
-    }
-
-    pub fn clear_channel_flags(&self) {
-        self.channel_1_enabled.set(false);
-        self.channel_2_enabled.set(false);
-        self.channel_3_enabled.set(false);
-        self.channel_4_enabled.set(false);
     }
 }

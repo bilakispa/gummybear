@@ -27,7 +27,7 @@ pub const WAVE_RAM_ADDR_START: usize = 0xFF30;
 pub const WAVE_RAM_ADDR_END: usize = 0xFF3F;
 const WAVE_RAM_SIZE: usize = WAVE_RAM_ADDR_END - WAVE_RAM_ADDR_START + 1;
 
-type ChannelEnableFlags = (
+pub type ChannelEnableFlags = (
     Rc<Cell<bool>>,
     Rc<Cell<bool>>,
     Rc<Cell<bool>>,
@@ -53,6 +53,13 @@ impl Default for AudioChannels {
 }
 
 impl AudioChannels {
+    pub fn power_down(&mut self) {
+        self.channel_1.power_down();
+        self.channel_2.power_down();
+        self.channel_3.power_down();
+        self.channel_4.power_down();
+    }
+
     pub fn read_byte(&self, address: usize) -> u8 {
         match address {
             CHANNEL_1_ADDR_START..=CHANNEL_1_ADDR_END => {
