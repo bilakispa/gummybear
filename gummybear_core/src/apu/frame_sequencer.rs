@@ -1,7 +1,9 @@
 mod sequencer_events;
 
 use crate::cpu::CPU_CLOCK_SPEED;
-use sequencer_events::{SequencerEvents, SEQUENCER_STEPS, SEQUENCE_MAX_STEPS};
+use sequencer_events::{SEQUENCER_STEPS, SEQUENCE_MAX_STEPS};
+
+pub use sequencer_events::SequencerEvents;
 
 const FRAME_SEQUENCER_FREQUENCY: usize = 512;
 const FRAME_SEQUENCER_PERIOD: u32 = (CPU_CLOCK_SPEED / FRAME_SEQUENCER_FREQUENCY) as u32;

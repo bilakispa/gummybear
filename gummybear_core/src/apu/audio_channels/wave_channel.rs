@@ -70,7 +70,12 @@ impl WaveChannel {
             NRX2_OFFSET => self.volume_control.write_byte(value),
             NRX3_OFFSET => self.period_control.write_low(value),
             NRX4_OFFSET => {
+                let length_was_enabled = self.period_control.length_enabled;
                 self.period_control.write_high(value);
+
+                if !length_was_enabled {
+                    self.clock_length(self.length_counter.ticked_last_step);
+                }
 
                 if self.period_control.triggered {
                     self.trigger();
@@ -89,13 +94,12 @@ impl WaveChannel {
             .step(self.period_control.period.into(), cpu_cycles);
     }
 
-    pub fn clock_length(&mut self) {
-        if self.period_control.length_enabled {
-            self.length_counter.tick();
+    pub fn clock_length(&mut self, length_tick: bool) {
+        self.length_counter
+            .tick(length_tick, self.period_control.length_enabled);
 
-            if self.length_counter.is_expired() {
-                self.enabled.set(false);
-            }
+        if self.length_counter.is_expired() {
+            self.enabled.set(false);
         }
     }
 
@@ -136,6 +140,7 @@ impl WaveChannel {
 
         if self.length_counter.is_expired() {
             self.length_counter.reset();
+            self.clock_length(self.length_counter.ticked_last_step);
         }
     }
 }
