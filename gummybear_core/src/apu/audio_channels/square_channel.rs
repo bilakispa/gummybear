@@ -137,11 +137,10 @@ impl SquareChannel {
     }
 
     fn trigger(&mut self) {
-        if !self.volume_envelope.is_dac_enabled() {
-            return;
+        if self.volume_envelope.is_dac_enabled() {
+            self.enabled.set(true);
         }
 
-        self.enabled.set(true);
         self.square_wave.reset(self.period_control.period.into());
 
         if self.length_counter.is_expired() {
