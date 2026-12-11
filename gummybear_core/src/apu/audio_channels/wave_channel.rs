@@ -2,7 +2,7 @@ mod volume_control;
 mod wave_pattern;
 mod wave_ram;
 
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, mem, rc::Rc};
 
 use super::{length_counter::WaveLength, period_control::PeriodControl};
 use crate::{apu::MAX_VOLUME, UNUSED_BYTE};
@@ -32,7 +32,10 @@ pub struct WaveChannel {
 
 impl WaveChannel {
     pub fn power_down(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            wave_ram: mem::take(&mut self.wave_ram),
+            ..Self::default()
+        };
     }
 
     pub fn read_byte(&self, offset: usize) -> u8 {
