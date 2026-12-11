@@ -7,6 +7,7 @@ mod wave_channel;
 
 use std::{cell::Cell, rc::Rc};
 
+use super::frame_sequencer::SequencerEvents;
 use noise_channel::NoiseChannel;
 use square_channel::SquareChannel;
 use wave_channel::WaveChannel;
@@ -119,21 +120,27 @@ impl AudioChannels {
         self.channel_4.step(cpu_cycles);
     }
 
-    pub fn clock_length(&mut self) {
-        self.channel_1.clock_length();
-        self.channel_2.clock_length();
-        self.channel_3.clock_length();
-        self.channel_4.clock_length();
-    }
+    pub fn clock(&mut self, sequencer_events: SequencerEvents) {
+        let SequencerEvents {
+            length_tick,
+            sweep_tick,
+            volume_envelope_tick,
+        } = sequencer_events;
 
-    pub fn clock_sweep(&mut self) {
-        self.channel_1.clock_sweep();
-    }
+        self.channel_1.clock_length(length_tick);
+        self.channel_2.clock_length(length_tick);
+        self.channel_3.clock_length(length_tick);
+        self.channel_4.clock_length(length_tick);
 
-    pub fn clock_envelope(&mut self) {
-        self.channel_1.clock_volume_envelope();
-        self.channel_2.clock_volume_envelope();
-        self.channel_4.clock_volume_envelope();
+        if sweep_tick {
+            self.channel_1.clock_sweep();
+        }
+
+        if volume_envelope_tick {
+            self.channel_1.clock_volume_envelope();
+            self.channel_2.clock_volume_envelope();
+            self.channel_4.clock_volume_envelope();
+        }
     }
 
     pub fn amplitudes(&self) -> [f32; 4] {

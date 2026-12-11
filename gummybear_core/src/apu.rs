@@ -110,17 +110,7 @@ impl Apu {
         }
 
         self.frame_sequencer.step(cpu_cycles, |sequencer_events| {
-            if sequencer_events.length_tick {
-                self.audio_channels.clock_length();
-            }
-
-            if sequencer_events.sweep_tick {
-                self.audio_channels.clock_sweep();
-            }
-
-            if sequencer_events.volume_envelope_tick {
-                self.audio_channels.clock_envelope();
-            }
+            self.audio_channels.clock(sequencer_events);
         });
 
         self.audio_channels.step(cpu_cycles);

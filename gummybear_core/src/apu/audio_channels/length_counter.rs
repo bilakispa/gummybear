@@ -6,6 +6,7 @@ const NOISE_MAX_LENGTH: u16 = 64;
 
 pub struct LengthCounter {
     pub timer_mask: u8,
+    pub ticked_last_step: bool,
     max_length: u16,
     timer: u16,
 }
@@ -14,6 +15,7 @@ impl LengthCounter {
     pub fn new(max_length: u16) -> Self {
         Self {
             timer_mask: (max_length - 1) as u8,
+            ticked_last_step: false,
             max_length,
             timer: 0,
         }
@@ -25,8 +27,10 @@ impl LengthCounter {
         self.timer = self.max_length - initial_timer;
     }
 
-    pub fn tick(&mut self) {
-        if self.timer > 0 {
+    pub fn tick(&mut self, length_tick: bool, length_enabled: bool) {
+        self.ticked_last_step = length_tick;
+
+        if length_tick && length_enabled && self.timer > 0 {
             self.timer -= 1;
         }
     }
