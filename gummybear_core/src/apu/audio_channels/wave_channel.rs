@@ -4,17 +4,14 @@ mod wave_ram;
 
 use std::{cell::Cell, mem, rc::Rc};
 
-use super::{length_counter::WaveLength, period_control::PeriodControl};
+use super::{
+    length_counter::WaveLength, period_control::PeriodControl, NRX0_OFFSET, NRX1_OFFSET,
+    NRX2_OFFSET, NRX3_OFFSET, NRX4_OFFSET,
+};
 use crate::{apu::MAX_VOLUME, UNUSED_BYTE};
 use volume_control::VolumeControl;
 use wave_pattern::WavePattern;
 use wave_ram::WaveRam;
-
-const NRX0_OFFSET: usize = 0;
-const NRX1_OFFSET: usize = 1;
-const NRX2_OFFSET: usize = 2;
-const NRX3_OFFSET: usize = 3;
-const NRX4_OFFSET: usize = 4;
 
 const DAC_ENABLED_MASK: u8 = 0x80;
 const NR30_REST_UNUSED: u8 = UNUSED_BYTE & !DAC_ENABLED_MASK;
@@ -92,6 +89,10 @@ impl WaveChannel {
 
         self.wave_pattern
             .step(self.period_control.period.into(), cpu_cycles);
+    }
+
+    pub fn write_length(&mut self, value: u8) {
+        self.length_counter.write_byte(value);
     }
 
     pub fn clock_length(&mut self, length_tick: bool) {

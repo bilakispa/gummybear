@@ -5,16 +5,11 @@ use std::{cell::Cell, rc::Rc};
 
 use super::{
     length_counter::SquareLength, period_control::PeriodControl, volume_envelope::VolumeEnvelope,
+    NRX0_OFFSET, NRX1_OFFSET, NRX2_OFFSET, NRX3_OFFSET, NRX4_OFFSET,
 };
 use crate::UNUSED_BYTE;
 use square_wave::SquareWave;
 use sweep::Sweep;
-
-const NRX0_OFFSET: usize = 0;
-const NRX1_OFFSET: usize = 1;
-const NRX2_OFFSET: usize = 2;
-const NRX3_OFFSET: usize = 3;
-const NRX4_OFFSET: usize = 4;
 
 #[derive(Default)]
 pub struct SquareChannel {
@@ -99,6 +94,10 @@ impl SquareChannel {
 
         self.square_wave
             .step(self.period_control.period.into(), cpu_cycles);
+    }
+
+    pub fn write_length(&mut self, value: u8) {
+        self.length_counter.write_byte(value);
     }
 
     pub fn clock_length(&mut self, length_tick: bool) {
