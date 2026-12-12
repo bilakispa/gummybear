@@ -80,6 +80,7 @@ impl Apu {
 
     pub fn write_byte(&mut self, address: usize, value: u8) {
         if !self.sound_status.enabled && address != NR52_ADDRESS {
+            self.audio_channels.write_length(address, value);
             return;
         }
 

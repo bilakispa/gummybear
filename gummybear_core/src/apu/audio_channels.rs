@@ -12,17 +12,27 @@ use noise_channel::NoiseChannel;
 use square_channel::SquareChannel;
 use wave_channel::WaveChannel;
 
+const NRX0_OFFSET: usize = 0;
+const NRX1_OFFSET: usize = 1;
+const NRX2_OFFSET: usize = 2;
+const NRX3_OFFSET: usize = 3;
+const NRX4_OFFSET: usize = 4;
+
 pub const CHANNEL_1_ADDR_START: usize = 0xFF10;
 const CHANNEL_1_ADDR_END: usize = 0xFF14;
+const NR11_ADDRESS: usize = CHANNEL_1_ADDR_START + NRX1_OFFSET;
 
 const CHANNEL_2_ADDR_START: usize = 0xFF15;
 const CHANNEL_2_ADDR_END: usize = 0xFF19;
+const NR21_ADDRESS: usize = CHANNEL_2_ADDR_START + NRX1_OFFSET;
 
 const CHANNEL_3_ADDR_START: usize = 0xFF1A;
 const CHANNEL_3_ADDR_END: usize = 0xFF1E;
+const NR31_ADDRESS: usize = CHANNEL_3_ADDR_START + NRX1_OFFSET;
 
 const CHANNEL_4_ADDR_START: usize = 0xFF1F;
 pub const CHANNEL_4_ADDR_END: usize = 0xFF23;
+const NR41_ADDRESS: usize = CHANNEL_4_ADDR_START + NRX1_OFFSET;
 
 pub const WAVE_RAM_ADDR_START: usize = 0xFF30;
 pub const WAVE_RAM_ADDR_END: usize = 0xFF3F;
@@ -110,6 +120,16 @@ impl AudioChannels {
                 self.channel_3.write_wave_ram(offset, value);
             }
             _ => unreachable!(),
+        }
+    }
+
+    pub fn write_length(&mut self, address: usize, value: u8) {
+        match address {
+            NR11_ADDRESS => self.channel_1.write_length(value),
+            NR21_ADDRESS => self.channel_2.write_length(value),
+            NR31_ADDRESS => self.channel_3.write_length(value),
+            NR41_ADDRESS => self.channel_4.write_length(value),
+            _ => {}
         }
     }
 
