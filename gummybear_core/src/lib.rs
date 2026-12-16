@@ -13,20 +13,10 @@ mod timer;
 mod utils;
 
 use log::{error, info};
-use std::{cell::RefCell, rc::Rc};
 
-use apu::Apu;
-use boot_rom::BootRom;
-use cartridge::Cartridge;
 use cpu::{Cpu, CPU_CLOCK_SPEED};
-use dma::Dma;
 use instructions::step_instruction;
-use interrupts::Interrupts;
-use joypad::Joypad;
 use mmu::Mmu;
-use ppu::Ppu;
-use serial::Serial;
-use timer::Timer;
 use utils::push_to_stack;
 
 pub use apu::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
@@ -47,53 +37,15 @@ const INTERRUPT_TRIGGERED_CYCLES: u16 = 20;
 
 const UNUSED_BYTE: u8 = 0xFF;
 
+#[derive(Default)]
 pub struct Core {
-    apu: Rc<RefCell<Apu>>,
-    boot_rom: Rc<RefCell<BootRom>>,
-    cartridge: Rc<RefCell<Cartridge>>,
-    dma: Rc<RefCell<Dma>>,
-    interrupts: Rc<RefCell<Interrupts>>,
-    joypad: Rc<RefCell<Joypad>>,
-    ppu: Rc<RefCell<Ppu>>,
-    timer: Rc<RefCell<Timer>>,
-    serial: Rc<RefCell<Serial>>,
     cpu: Cpu,
     mmu: Mmu,
 }
 
-impl Default for Core {
-    fn default() -> Self {
-        let apu = Rc::new(RefCell::new(Apu::default()));
-        let boot_rom = Rc::new(RefCell::new(BootRom::default()));
-        let cartridge = Rc::new(RefCell::new(Cartridge::default()));
-        let dma = Rc::new(RefCell::new(Dma::default()));
-        let interrupts = Rc::new(RefCell::new(Interrupts::default()));
-        let joypad = Rc::new(RefCell::new(Joypad::default()));
-        let ppu = Rc::new(RefCell::new(Ppu::default()));
-        let timer = Rc::new(RefCell::new(Timer::default()));
-        let serial = Rc::new(RefCell::new(Serial::default()));
-
-        Self {
-            apu: apu.clone(),
-            boot_rom: boot_rom.clone(),
-            cartridge: cartridge.clone(),
-            dma: dma.clone(),
-            interrupts: interrupts.clone(),
-            joypad: joypad.clone(),
-            ppu: ppu.clone(),
-            timer: timer.clone(),
-            serial: serial.clone(),
-            cpu: Cpu::default(),
-            mmu: Mmu::new(
-                apu, boot_rom, cartridge, dma, interrupts, joypad, ppu, timer, serial,
-            ),
-        }
-    }
-}
-
 impl Core {
     pub fn load_boot_rom(&mut self, data: Vec<u8>) {
-        match self.boot_rom.borrow_mut().load(&data) {
+        match self.mmu.boot_rom.load(&data) {
             Ok(_) => info!("Boot ROM loaded"),
             Err(e) => error!("Failed to load boot ROM: {}", e),
         }
@@ -101,12 +53,7 @@ impl Core {
 
     pub fn skip_boot_rom(&mut self) {
         self.cpu.skip_boot_sequence();
-        self.boot_rom.borrow_mut().skip_boot_sequence();
-        self.timer.borrow_mut().skip_boot_sequence();
-        self.apu.borrow_mut().skip_boot_sequence();
-        self.ppu.borrow_mut().skip_boot_sequence();
-        self.interrupts.borrow_mut().skip_boot_sequence();
-        self.serial.borrow_mut().skip_boot_sequence();
+        self.mmu.skip_boot_sequence();
     }
 
     pub fn load_cartridge(&mut self, data: Vec<u8>, save_data: Option<Vec<u8>>) {
@@ -116,7 +63,7 @@ impl Core {
             "None"
         };
 
-        match self.cartridge.borrow_mut().load(&data, save_data) {
+        match self.mmu.cartridge.load(&data, save_data) {
             Ok(header) => info!(
                 "Cartridge loaded: {:?}, Save data: {}",
                 header, save_data_status
@@ -126,44 +73,41 @@ impl Core {
     }
 
     pub fn take_save_data(&mut self, force: bool) -> Option<Vec<u8>> {
-        self.cartridge
-            .borrow_mut()
+        self.mmu
+            .cartridge
             .take_save_data(force)
             .map(|data| data.to_vec())
     }
 
     pub fn press_joypad_button(&mut self, button: JoypadButton) {
-        self.joypad.borrow_mut().press_button(button);
+        self.mmu.joypad.press_button(button);
     }
 
     pub fn release_joypad_button(&mut self, button: JoypadButton) {
-        self.joypad.borrow_mut().release_button(button);
+        self.mmu.joypad.release_button(button);
     }
 
     pub fn is_lcd_enabled(&self) -> bool {
-        self.ppu.borrow().lcdc.lcd_enabled
+        self.mmu.ppu.lcdc.lcd_enabled
     }
 
     pub fn background_tile_map(&self) -> [u8; TILE_MAP_SIZE] {
         let mut bg_tile_map = [0u8; TILE_MAP_SIZE];
-        bg_tile_map.copy_from_slice(self.ppu.borrow().background_tile_map());
+        bg_tile_map.copy_from_slice(self.mmu.ppu.background_tile_map());
         bg_tile_map
     }
 
     pub fn background_scroll(&self) -> (u8, u8) {
-        let ppu = self.ppu.borrow();
+        let ppu = &self.mmu.ppu;
         (ppu.renderer.scy, ppu.renderer.scx)
     }
 
     pub fn attach_serial_device(&mut self, device: Box<dyn SerialDevice>) {
-        self.serial.borrow_mut().attach_device(device);
+        self.mmu.serial.attach_device(device);
     }
 
     pub fn take_serial_output(&mut self) -> String {
-        self.serial
-            .borrow_mut()
-            .take_string_output()
-            .unwrap_or_default()
+        self.mmu.serial.take_string_output().unwrap_or_default()
     }
 
     pub fn run_frame(&mut self) -> (Framebuffer, Vec<f32>) {
@@ -177,43 +121,19 @@ impl Core {
                 .or_else(|| self.handle_interrupts())
                 .unwrap_or_else(|| step_instruction(&mut self.cpu, &mut self.mmu));
 
-            let mut interrupts = self.interrupts.borrow_mut();
-            let mut ppu = self.ppu.borrow_mut();
-            let mut apu = self.apu.borrow_mut();
-            let mut timer = self.timer.borrow_mut();
-            let mut joypad = self.joypad.borrow_mut();
-            let mut serial = self.serial.borrow_mut();
-            let mut cartridge = self.cartridge.borrow_mut();
-
-            ppu.step(cpu_cycles);
-            apu.step(cpu_cycles);
-            serial.step(cpu_cycles);
-            cartridge.step(cpu_cycles);
-
-            if !self.cpu.stopped {
-                timer.step(cpu_cycles);
-            }
-
-            let mut pending_interrupts: u8 = 0;
-
-            pending_interrupts |= ppu.interrupt_queue.flush();
-            pending_interrupts |= timer.interrupt_queue.flush();
-            pending_interrupts |= joypad.interrupt_queue.flush();
-            pending_interrupts |= serial.interrupt_queue.flush();
-
-            interrupts.request(pending_interrupts);
+            self.mmu.step(cpu_cycles, self.cpu.stopped);
 
             cycles_this_frame += cpu_cycles as usize;
         }
 
         (
-            self.ppu.borrow().renderer.framebuffer,
-            self.apu.borrow_mut().sample_buffer.take_samples(),
+            self.mmu.ppu.renderer.framebuffer,
+            self.mmu.apu.sample_buffer.take_samples(),
         )
     }
 
     fn handle_dma(&mut self) -> Option<u16> {
-        if !self.dma.borrow().active {
+        if !self.mmu.dma.active {
             return None;
         }
 
@@ -227,7 +147,7 @@ impl Core {
             return None;
         }
 
-        if self.interrupts.borrow().has_pending() {
+        if self.mmu.interrupts.has_pending() {
             self.cpu.stopped = false;
         }
 
@@ -239,7 +159,7 @@ impl Core {
             return None;
         }
 
-        if self.interrupts.borrow().has_pending() {
+        if self.mmu.interrupts.has_pending() {
             self.cpu.halt_bug = !self.cpu.ime.is_enabled();
             self.cpu.halted = false;
             return None;
@@ -253,7 +173,7 @@ impl Core {
             return None;
         }
 
-        let source = self.interrupts.borrow_mut().take_next()?;
+        let source = self.mmu.interrupts.take_next()?;
 
         self.cpu.ime.disable();
 
