@@ -49,6 +49,15 @@ pub struct RegisterHL {
 
 impl_word_register!(RegisterHL, h, l);
 
+// Temporary register for carrying data between an instruction's M-Cycles
+#[derive(Clone, Copy, Default)]
+pub struct RegisterWZ {
+    pub w: u8,
+    pub z: u8,
+}
+
+impl_word_register!(RegisterWZ, w, z);
+
 #[derive(Default)]
 pub struct Registers {
     pub pc: u16,
@@ -58,4 +67,5 @@ pub struct Registers {
     pub bc: RegisterBC,
     pub de: RegisterDE,
     pub hl: RegisterHL,
+    pub wz: RegisterWZ,
 }

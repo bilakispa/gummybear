@@ -121,8 +121,6 @@ impl Core {
                 .or_else(|| self.handle_interrupts())
                 .unwrap_or_else(|| step_instruction(&mut self.cpu, &mut self.mmu));
 
-            self.mmu.step(cpu_cycles, self.cpu.stopped);
-
             cycles_this_frame += cpu_cycles as usize;
         }
 
@@ -139,6 +137,8 @@ impl Core {
 
         self.mmu.step_dma();
 
+        self.mmu.step(DMA_STEP_CYCLES, self.cpu.stopped);
+
         Some(DMA_STEP_CYCLES)
     }
 
@@ -150,6 +150,8 @@ impl Core {
         if self.mmu.interrupts.has_pending() {
             self.cpu.stopped = false;
         }
+
+        self.mmu.step(STOP_CYCLES, self.cpu.stopped);
 
         Some(STOP_CYCLES)
     }
@@ -164,6 +166,8 @@ impl Core {
             self.cpu.halted = false;
             return None;
         }
+
+        self.mmu.step(HALT_CYCLES, self.cpu.stopped);
 
         Some(HALT_CYCLES)
     }
@@ -181,6 +185,8 @@ impl Core {
         push_to_stack(&mut self.cpu, &mut self.mmu, pc);
 
         self.cpu.registers.pc = source.address();
+
+        self.mmu.step(INTERRUPT_TRIGGERED_CYCLES, self.cpu.stopped);
 
         Some(INTERRUPT_TRIGGERED_CYCLES)
     }
