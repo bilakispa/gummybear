@@ -3,6 +3,7 @@ use crate::{apu::APU_CLOCK_SPEED, cpu::CPU_CLOCK_SPEED};
 
 const WAVE_CLOCK_DIVIDER: u16 = ((CPU_CLOCK_SPEED / APU_CLOCK_SPEED) / 2) as u16;
 const TOTAL_SAMPLES: usize = 32;
+const TRIGGER_DELAY: u16 = 3;
 
 #[derive(Default)]
 pub struct WavePattern {
@@ -12,29 +13,20 @@ pub struct WavePattern {
 
 impl WavePattern {
     pub fn step(&mut self, period: u16, cpu_cycles: u16) {
-        let reload_value = self.get_timer_reload(period);
+        let mut wave_clocks = cpu_cycles / WAVE_CLOCK_DIVIDER;
 
-        if reload_value == 0 {
-            return;
+        while wave_clocks > self.timer {
+            wave_clocks -= self.timer + 1;
+
+            self.timer = self.get_timer_reload(period);
+            self.sample_index = (self.sample_index + 1) % TOTAL_SAMPLES;
         }
 
-        let mut cycles = cpu_cycles;
-        while cycles > 0 {
-            if cycles >= self.timer {
-                cycles -= self.timer;
-
-                self.sample_index = (self.sample_index + 1) % TOTAL_SAMPLES;
-                self.timer = reload_value;
-            } else {
-                self.timer -= cycles;
-
-                cycles = 0;
-            }
-        }
+        self.timer -= wave_clocks;
     }
 
     pub fn reset(&mut self, period: u16) {
-        self.timer = self.get_timer_reload(period);
+        self.timer = self.get_timer_reload(period) + TRIGGER_DELAY;
         self.sample_index = 0;
     }
 
@@ -43,6 +35,6 @@ impl WavePattern {
     }
 
     fn get_timer_reload(&self, period: u16) -> u16 {
-        (MAX_PERIOD_VALUE - period) * WAVE_CLOCK_DIVIDER
+        MAX_PERIOD_VALUE - 1 - period
     }
 }
