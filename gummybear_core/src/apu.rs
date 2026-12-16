@@ -79,7 +79,12 @@ impl Apu {
     }
 
     pub fn write_byte(&mut self, address: usize, value: u8) {
-        if !self.sound_status.enabled && address != NR52_ADDRESS {
+        let always_writable = matches!(
+            address,
+            NR52_ADDRESS | WAVE_RAM_ADDR_START..=WAVE_RAM_ADDR_END
+        );
+
+        if !self.sound_status.enabled && !always_writable {
             self.audio_channels.write_length(address, value);
             return;
         }
