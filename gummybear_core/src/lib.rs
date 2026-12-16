@@ -211,13 +211,11 @@ impl Core {
     }
 
     fn handle_dma(&mut self) -> Option<u16> {
-        let mut dma = self.dma.borrow_mut();
-
-        if !dma.active {
+        if !self.dma.borrow().active {
             return None;
         }
 
-        dma.step(&mut self.mmu);
+        self.mmu.step_dma();
 
         Some(DMA_STEP_CYCLES)
     }

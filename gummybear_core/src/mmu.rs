@@ -161,4 +161,13 @@ impl Mmu {
         self.write_byte(address, low);
         self.write_byte(address.wrapping_add(1), high);
     }
+
+    pub fn step_dma(&mut self) {
+        let transfer = self.dma.borrow_mut().next_transfer();
+
+        if let Some((source, destination)) = transfer {
+            let value = self.read_byte(source);
+            self.write_byte(destination, value);
+        }
+    }
 }

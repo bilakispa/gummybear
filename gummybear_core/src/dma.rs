@@ -1,4 +1,4 @@
-use crate::{mmu::Mmu, ppu::OAM_ADDR_START};
+use crate::ppu::OAM_ADDR_START;
 
 const DMA_TRANSFER_CYCLES: u8 = 160;
 
@@ -24,18 +24,17 @@ impl Dma {
         self.index = 0;
     }
 
-    pub fn step(&mut self, mmu: &mut Mmu) {
+    pub fn next_transfer(&mut self) -> Option<(u16, u16)> {
         if self.index >= DMA_TRANSFER_CYCLES {
             self.active = false;
-            return;
+            return None;
         }
 
         let source = self.source_address + self.index as u16;
         let destination = OAM_ADDR_START as u16 + self.index as u16;
 
-        let value = mmu.read_byte(source);
-        mmu.write_byte(destination, value);
-
         self.index += 1;
+
+        Some((source, destination))
     }
 }
