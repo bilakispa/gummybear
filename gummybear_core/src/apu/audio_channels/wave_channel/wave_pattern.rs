@@ -44,6 +44,14 @@ impl WavePattern {
         self.last_read_byte
     }
 
+    pub fn next_read_byte(&self) -> Option<usize> {
+        if self.timer != 0 {
+            return None;
+        }
+
+        Some(((self.sample_index + 1) % TOTAL_SAMPLES) / 2)
+    }
+
     fn get_timer_reload(&self, period: u16) -> u16 {
         MAX_PERIOD_VALUE - 1 - period
     }

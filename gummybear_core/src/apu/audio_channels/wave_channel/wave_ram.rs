@@ -1,5 +1,6 @@
 use super::super::WAVE_RAM_SIZE;
 
+const CORRUPTED_BYTES: usize = 4;
 const HIGH_NIBBLE_SHIFT: u8 = 4;
 const LOW_NIBBLE_MASK: u8 = 0x0F;
 
@@ -15,6 +16,17 @@ impl WaveRam {
 
     pub fn write_byte(&mut self, offset: usize, value: u8) {
         self.ram[offset] = value;
+    }
+
+    pub fn corrupt(&mut self, byte_index: usize) {
+        if byte_index < CORRUPTED_BYTES {
+            self.ram[0] = self.ram[byte_index];
+            return;
+        }
+
+        let block_start = byte_index - byte_index % CORRUPTED_BYTES;
+        let block_end = block_start + CORRUPTED_BYTES;
+        self.ram.copy_within(block_start..block_end, 0);
     }
 
     pub fn sample(&self, index: usize) -> u8 {

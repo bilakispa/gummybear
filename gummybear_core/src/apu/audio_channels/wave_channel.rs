@@ -139,6 +139,8 @@ impl WaveChannel {
     }
 
     fn trigger(&mut self) {
+        self.corrupt_wave_ram_on_retrigger();
+
         if self.dac_enabled {
             self.enabled.set(true);
         }
@@ -148,6 +150,16 @@ impl WaveChannel {
         if self.length_counter.is_expired() {
             self.length_counter.reset();
             self.clock_length(self.length_counter.ticked_last_step);
+        }
+    }
+
+    fn corrupt_wave_ram_on_retrigger(&mut self) {
+        if !self.enabled.get() {
+            return;
+        }
+
+        if let Some(byte_index) = self.wave_pattern.next_read_byte() {
+            self.wave_ram.corrupt(byte_index);
         }
     }
 }
