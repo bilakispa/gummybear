@@ -3,13 +3,15 @@ mod interrupt_source;
 
 use log::warn;
 
-use crate::UNUSED_BYTE;
+use crate::{cpu::Cpu, UNUSED_BYTE};
 
 pub use interrupt_queue::InterruptQueue;
 pub use interrupt_source::InterruptSource;
 
 pub const INTERRUPT_FLAG_ADDR: usize = 0xFF0F;
 pub const INTERRUPT_ENABLE_ADDR: usize = 0xFFFF;
+
+const CANCELLED_INTERRUPT_ADDR: u16 = 0x0000;
 
 #[derive(Default)]
 pub struct Interrupts {
@@ -48,7 +50,7 @@ impl Interrupts {
         self.flag |= pending_interrupts;
     }
 
-    pub fn take_next(&mut self) -> Option<InterruptSource> {
+    pub fn dispatch(&mut self, cpu: &mut Cpu) {
         let pending_interrupts = self.pending();
 
         for source in InterruptSource::all() {
@@ -58,11 +60,13 @@ impl Interrupts {
             if interrupt_triggered {
                 self.flag &= !interrupt;
 
-                return Some(source);
+                cpu.registers.pc = source.address();
+
+                return;
             }
         }
 
-        None
+        cpu.registers.pc = CANCELLED_INTERRUPT_ADDR;
     }
 
     pub fn skip_boot_sequence(&mut self) {

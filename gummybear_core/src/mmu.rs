@@ -115,13 +115,6 @@ impl Mmu {
         }
     }
 
-    pub fn write_word(&mut self, address: u16, value: u16) {
-        let [low, high] = value.to_le_bytes();
-
-        self.write_byte(address, low);
-        self.write_byte(address.wrapping_add(1), high);
-    }
-
     pub fn skip_boot_sequence(&mut self) {
         self.boot_rom.skip_boot_sequence();
         self.timer.skip_boot_sequence();

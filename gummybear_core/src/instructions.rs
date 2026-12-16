@@ -2,6 +2,7 @@ mod basic_instructions;
 mod cb_instructions;
 mod helpers;
 mod instruction;
+mod interrupt_dispatch;
 mod m_cycle;
 
 use log::{error, trace};
@@ -13,6 +14,7 @@ use crate::{
 use helpers::read_byte_from_pc;
 
 pub use instruction::Instruction;
+pub use interrupt_dispatch::dispatch_interrupt;
 pub use m_cycle::MCycle;
 
 pub const CB_PREFIX: u8 = 0xCB;
