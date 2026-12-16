@@ -13,6 +13,9 @@ pub const INTERRUPT_ENABLE_ADDR: usize = 0xFFFF;
 
 const CANCELLED_INTERRUPT_ADDR: u16 = 0x0000;
 
+const INTERRUPT_BITS: u8 = 0b0001_1111;
+const UNUSED_FLAG_BITS: u8 = !INTERRUPT_BITS;
+
 #[derive(Default)]
 pub struct Interrupts {
     enable: u8,
@@ -22,7 +25,7 @@ pub struct Interrupts {
 impl Interrupts {
     pub fn read_byte(&self, address: usize) -> u8 {
         match address {
-            INTERRUPT_FLAG_ADDR => self.flag,
+            INTERRUPT_FLAG_ADDR => self.flag | UNUSED_FLAG_BITS,
             INTERRUPT_ENABLE_ADDR => self.enable,
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
@@ -75,6 +78,6 @@ impl Interrupts {
     }
 
     fn pending(&self) -> u8 {
-        self.enable & self.flag
+        self.enable & self.flag & INTERRUPT_BITS
     }
 }

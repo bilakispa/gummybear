@@ -711,11 +711,12 @@ pub fn condition<C: Operand<JumpCondition>>(cpu: &Cpu) -> bool {
 pub fn fetch_opcode(cpu: &mut Cpu, mmu: &Mmu) {
     cpu.ir = mmu.read_byte(cpu.registers.pc).into();
 
-    if cpu.halt_bug {
-        cpu.halt_bug = false;
-    } else {
-        cpu.registers.pc = cpu.registers.pc.wrapping_add(1);
+    if cpu.halted && !cpu.ime.is_enabled() && mmu.interrupts.has_pending() {
+        cpu.halted = false;
+        return;
     }
+
+    cpu.registers.pc = cpu.registers.pc.wrapping_add(1);
 }
 
 pub fn idle(_cpu: &mut Cpu) {}
