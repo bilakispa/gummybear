@@ -33,7 +33,7 @@ impl WaveRam {
         let byte_index = index / 2;
         let byte = self.ram[byte_index];
 
-        let is_high_nibble = index % 2 == 0;
+        let is_high_nibble = index.is_multiple_of(2);
         if is_high_nibble {
             (byte >> HIGH_NIBBLE_SHIFT) & LOW_NIBBLE_MASK
         } else {
