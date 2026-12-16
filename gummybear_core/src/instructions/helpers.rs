@@ -90,11 +90,12 @@ pub enum WordRegister {
     DE,
     HL,
     SP,
+    PC,
     WZ,
 }
 
 pub mod word_reg {
-    impl_operand!(WordRegister, AF, BC, DE, HL, SP, WZ);
+    impl_operand!(WordRegister, AF, BC, DE, HL, SP, PC, WZ);
 }
 
 #[derive(Clone, Copy)]
@@ -198,6 +199,7 @@ pub fn load_from_word_register(cpu: &mut Cpu, word_register: WordRegister) -> u1
         WordRegister::DE => cpu.registers.de.into(),
         WordRegister::HL => cpu.registers.hl.into(),
         WordRegister::SP => cpu.registers.sp,
+        WordRegister::PC => cpu.registers.pc,
         WordRegister::WZ => cpu.registers.wz.into(),
     }
 }
@@ -209,6 +211,7 @@ pub fn store_to_word_register(cpu: &mut Cpu, word_register: WordRegister, value:
         WordRegister::DE => cpu.registers.de = value.into(),
         WordRegister::HL => cpu.registers.hl = value.into(),
         WordRegister::SP => cpu.registers.sp = value,
+        WordRegister::PC => cpu.registers.pc = value,
         WordRegister::WZ => cpu.registers.wz = value.into(),
     }
 }
@@ -702,6 +705,16 @@ pub fn condition<C: Operand<JumpCondition>>(cpu: &Cpu) -> bool {
         JumpCondition::Z => cpu.registers.af.f.z,
         JumpCondition::NC => !cpu.registers.af.f.c,
         JumpCondition::NZ => !cpu.registers.af.f.z,
+    }
+}
+
+pub fn fetch_opcode(cpu: &mut Cpu, mmu: &Mmu) {
+    cpu.ir = mmu.read_byte(cpu.registers.pc).into();
+
+    if cpu.halt_bug {
+        cpu.halt_bug = false;
+    } else {
+        cpu.registers.pc = cpu.registers.pc.wrapping_add(1);
     }
 }
 

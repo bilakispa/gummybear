@@ -159,7 +159,6 @@ impl Core {
         }
 
         if self.mmu.interrupts.has_pending() {
-            self.cpu.halt_bug = !self.cpu.ime.is_enabled();
             self.cpu.halted = false;
             return None;
         }
