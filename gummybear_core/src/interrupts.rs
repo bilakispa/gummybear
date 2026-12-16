@@ -3,15 +3,13 @@ mod interrupt_source;
 
 use log::warn;
 
-use crate::{cpu::Cpu, mmu::Mmu, utils::push_to_stack, UNUSED_BYTE};
+use crate::UNUSED_BYTE;
 
 pub use interrupt_queue::InterruptQueue;
 pub use interrupt_source::InterruptSource;
 
 pub const INTERRUPT_FLAG_ADDR: usize = 0xFF0F;
 pub const INTERRUPT_ENABLE_ADDR: usize = 0xFFFF;
-
-const INTERRUPT_TRIGGERED_CYCLES: u16 = 20;
 
 #[derive(Default)]
 pub struct Interrupts {
@@ -50,12 +48,8 @@ impl Interrupts {
         self.flag |= pending_interrupts;
     }
 
-    pub fn handle(&mut self, cpu: &mut Cpu, mmu: &mut Mmu) -> Option<u16> {
+    pub fn take_next(&mut self) -> Option<InterruptSource> {
         let pending_interrupts = self.pending();
-
-        if pending_interrupts == 0 {
-            return None;
-        }
 
         for source in InterruptSource::all() {
             let interrupt = 1 << source as u8;
@@ -64,13 +58,7 @@ impl Interrupts {
             if interrupt_triggered {
                 self.flag &= !interrupt;
 
-                cpu.ime.disable();
-
-                push_to_stack(cpu, mmu, cpu.registers.pc);
-
-                cpu.registers.pc = source.address();
-
-                return Some(INTERRUPT_TRIGGERED_CYCLES);
+                return Some(source);
             }
         }
 

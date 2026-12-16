@@ -27,6 +27,7 @@ use mmu::Mmu;
 use ppu::Ppu;
 use serial::Serial;
 use timer::Timer;
+use utils::push_to_stack;
 
 pub use apu::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
 pub use joypad::{ActionButton, DirectionalButton, JoypadButton};
@@ -42,6 +43,7 @@ const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;
 const DMA_STEP_CYCLES: u16 = 4;
 const STOP_CYCLES: u16 = 4;
 const HALT_CYCLES: u16 = 4;
+const INTERRUPT_TRIGGERED_CYCLES: u16 = 20;
 
 const UNUSED_BYTE: u8 = 0xFF;
 
@@ -251,8 +253,15 @@ impl Core {
             return None;
         }
 
-        self.interrupts
-            .borrow_mut()
-            .handle(&mut self.cpu, &mut self.mmu)
+        let source = self.interrupts.borrow_mut().take_next()?;
+
+        self.cpu.ime.disable();
+
+        let pc = self.cpu.registers.pc;
+        push_to_stack(&mut self.cpu, &mut self.mmu, pc);
+
+        self.cpu.registers.pc = source.address();
+
+        Some(INTERRUPT_TRIGGERED_CYCLES)
     }
 }
