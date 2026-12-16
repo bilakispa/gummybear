@@ -3,13 +3,18 @@ mod interrupt_source;
 
 use log::warn;
 
-use crate::UNUSED_BYTE;
+use crate::{cpu::Cpu, UNUSED_BYTE};
 
 pub use interrupt_queue::InterruptQueue;
 pub use interrupt_source::InterruptSource;
 
 pub const INTERRUPT_FLAG_ADDR: usize = 0xFF0F;
 pub const INTERRUPT_ENABLE_ADDR: usize = 0xFFFF;
+
+const CANCELLED_INTERRUPT_ADDR: u16 = 0x0000;
+
+const INTERRUPT_BITS: u8 = 0b0001_1111;
+const UNUSED_FLAG_BITS: u8 = !INTERRUPT_BITS;
 
 #[derive(Default)]
 pub struct Interrupts {
@@ -20,7 +25,7 @@ pub struct Interrupts {
 impl Interrupts {
     pub fn read_byte(&self, address: usize) -> u8 {
         match address {
-            INTERRUPT_FLAG_ADDR => self.flag,
+            INTERRUPT_FLAG_ADDR => self.flag | UNUSED_FLAG_BITS,
             INTERRUPT_ENABLE_ADDR => self.enable,
             _ => {
                 warn!("Cannot read from address: 0x{:04x}", address);
@@ -48,7 +53,7 @@ impl Interrupts {
         self.flag |= pending_interrupts;
     }
 
-    pub fn take_next(&mut self) -> Option<InterruptSource> {
+    pub fn dispatch(&mut self, cpu: &mut Cpu) {
         let pending_interrupts = self.pending();
 
         for source in InterruptSource::all() {
@@ -58,11 +63,13 @@ impl Interrupts {
             if interrupt_triggered {
                 self.flag &= !interrupt;
 
-                return Some(source);
+                cpu.registers.pc = source.address();
+
+                return;
             }
         }
 
-        None
+        cpu.registers.pc = CANCELLED_INTERRUPT_ADDR;
     }
 
     pub fn skip_boot_sequence(&mut self) {
@@ -71,6 +78,6 @@ impl Interrupts {
     }
 
     fn pending(&self) -> u8 {
-        self.enable & self.flag
+        self.enable & self.flag & INTERRUPT_BITS
     }
 }

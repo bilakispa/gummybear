@@ -1,576 +1,495 @@
-use log::trace;
-
 use super::{
-    helpers::{get_indirect_address, load_from_register, Indirect, Register},
-    InstructionError,
+    helpers::{
+        bit, bit_b_r, ind, ld_indirect_r, ld_r_indirect, reg, res_b_r, rl_r, rlc_r, rr_r, rrc_r,
+        set_b_r, sla_r, sra_r, srl_r, swap_r,
+    },
+    Instruction,
+    MCycle::{Read, Write},
 };
-use crate::{cpu::Cpu, instructions::helpers::store_to_register, mmu::Mmu};
 
-pub fn execute(opcode: u8, cpu: &mut Cpu, mmu: &mut Mmu) -> Result<u16, InstructionError> {
-    match opcode {
-        0x00 => rlc(cpu, mmu, Register::B.into()),
-        0x01 => rlc(cpu, mmu, Register::C.into()),
-        0x02 => rlc(cpu, mmu, Register::D.into()),
-        0x03 => rlc(cpu, mmu, Register::E.into()),
-        0x04 => rlc(cpu, mmu, Register::H.into()),
-        0x05 => rlc(cpu, mmu, Register::L.into()),
-        0x06 => rlc(cpu, mmu, BitOpTarget::HLIndirect),
-        0x07 => rlc(cpu, mmu, Register::A.into()),
-        0x08 => rrc(cpu, mmu, Register::B.into()),
-        0x09 => rrc(cpu, mmu, Register::C.into()),
-        0x0A => rrc(cpu, mmu, Register::D.into()),
-        0x0B => rrc(cpu, mmu, Register::E.into()),
-        0x0C => rrc(cpu, mmu, Register::H.into()),
-        0x0D => rrc(cpu, mmu, Register::L.into()),
-        0x0E => rrc(cpu, mmu, BitOpTarget::HLIndirect),
-        0x0F => rrc(cpu, mmu, Register::A.into()),
-        0x10 => rl(cpu, mmu, Register::B.into()),
-        0x11 => rl(cpu, mmu, Register::C.into()),
-        0x12 => rl(cpu, mmu, Register::D.into()),
-        0x13 => rl(cpu, mmu, Register::E.into()),
-        0x14 => rl(cpu, mmu, Register::H.into()),
-        0x15 => rl(cpu, mmu, Register::L.into()),
-        0x16 => rl(cpu, mmu, BitOpTarget::HLIndirect),
-        0x17 => rl(cpu, mmu, Register::A.into()),
-        0x18 => rr(cpu, mmu, Register::B.into()),
-        0x19 => rr(cpu, mmu, Register::C.into()),
-        0x1A => rr(cpu, mmu, Register::D.into()),
-        0x1B => rr(cpu, mmu, Register::E.into()),
-        0x1C => rr(cpu, mmu, Register::H.into()),
-        0x1D => rr(cpu, mmu, Register::L.into()),
-        0x1E => rr(cpu, mmu, BitOpTarget::HLIndirect),
-        0x1F => rr(cpu, mmu, Register::A.into()),
-        0x20 => sla(cpu, mmu, Register::B.into()),
-        0x21 => sla(cpu, mmu, Register::C.into()),
-        0x22 => sla(cpu, mmu, Register::D.into()),
-        0x23 => sla(cpu, mmu, Register::E.into()),
-        0x24 => sla(cpu, mmu, Register::H.into()),
-        0x25 => sla(cpu, mmu, Register::L.into()),
-        0x26 => sla(cpu, mmu, BitOpTarget::HLIndirect),
-        0x27 => sla(cpu, mmu, Register::A.into()),
-        0x28 => sra(cpu, mmu, Register::B.into()),
-        0x29 => sra(cpu, mmu, Register::C.into()),
-        0x2A => sra(cpu, mmu, Register::D.into()),
-        0x2B => sra(cpu, mmu, Register::E.into()),
-        0x2C => sra(cpu, mmu, Register::H.into()),
-        0x2D => sra(cpu, mmu, Register::L.into()),
-        0x2E => sra(cpu, mmu, BitOpTarget::HLIndirect),
-        0x2F => sra(cpu, mmu, Register::A.into()),
-        0x30 => swap(cpu, mmu, Register::B.into()),
-        0x31 => swap(cpu, mmu, Register::C.into()),
-        0x32 => swap(cpu, mmu, Register::D.into()),
-        0x33 => swap(cpu, mmu, Register::E.into()),
-        0x34 => swap(cpu, mmu, Register::H.into()),
-        0x35 => swap(cpu, mmu, Register::L.into()),
-        0x36 => swap(cpu, mmu, BitOpTarget::HLIndirect),
-        0x37 => swap(cpu, mmu, Register::A.into()),
-        0x38 => srl(cpu, mmu, Register::B.into()),
-        0x39 => srl(cpu, mmu, Register::C.into()),
-        0x3A => srl(cpu, mmu, Register::D.into()),
-        0x3B => srl(cpu, mmu, Register::E.into()),
-        0x3C => srl(cpu, mmu, Register::H.into()),
-        0x3D => srl(cpu, mmu, Register::L.into()),
-        0x3E => srl(cpu, mmu, BitOpTarget::HLIndirect),
-        0x3F => srl(cpu, mmu, Register::A.into()),
-        0x40 => bit(cpu, mmu, SelectedBit::Bit0, Register::B.into()),
-        0x41 => bit(cpu, mmu, SelectedBit::Bit0, Register::C.into()),
-        0x42 => bit(cpu, mmu, SelectedBit::Bit0, Register::D.into()),
-        0x43 => bit(cpu, mmu, SelectedBit::Bit0, Register::E.into()),
-        0x44 => bit(cpu, mmu, SelectedBit::Bit0, Register::H.into()),
-        0x45 => bit(cpu, mmu, SelectedBit::Bit0, Register::L.into()),
-        0x46 => bit(cpu, mmu, SelectedBit::Bit0, BitOpTarget::HLIndirect),
-        0x47 => bit(cpu, mmu, SelectedBit::Bit0, Register::A.into()),
-        0x48 => bit(cpu, mmu, SelectedBit::Bit1, Register::B.into()),
-        0x49 => bit(cpu, mmu, SelectedBit::Bit1, Register::C.into()),
-        0x4A => bit(cpu, mmu, SelectedBit::Bit1, Register::D.into()),
-        0x4B => bit(cpu, mmu, SelectedBit::Bit1, Register::E.into()),
-        0x4C => bit(cpu, mmu, SelectedBit::Bit1, Register::H.into()),
-        0x4D => bit(cpu, mmu, SelectedBit::Bit1, Register::L.into()),
-        0x4E => bit(cpu, mmu, SelectedBit::Bit1, BitOpTarget::HLIndirect),
-        0x4F => bit(cpu, mmu, SelectedBit::Bit1, Register::A.into()),
-        0x50 => bit(cpu, mmu, SelectedBit::Bit2, Register::B.into()),
-        0x51 => bit(cpu, mmu, SelectedBit::Bit2, Register::C.into()),
-        0x52 => bit(cpu, mmu, SelectedBit::Bit2, Register::D.into()),
-        0x53 => bit(cpu, mmu, SelectedBit::Bit2, Register::E.into()),
-        0x54 => bit(cpu, mmu, SelectedBit::Bit2, Register::H.into()),
-        0x55 => bit(cpu, mmu, SelectedBit::Bit2, Register::L.into()),
-        0x56 => bit(cpu, mmu, SelectedBit::Bit2, BitOpTarget::HLIndirect),
-        0x57 => bit(cpu, mmu, SelectedBit::Bit2, Register::A.into()),
-        0x58 => bit(cpu, mmu, SelectedBit::Bit3, Register::B.into()),
-        0x59 => bit(cpu, mmu, SelectedBit::Bit3, Register::C.into()),
-        0x5A => bit(cpu, mmu, SelectedBit::Bit3, Register::D.into()),
-        0x5B => bit(cpu, mmu, SelectedBit::Bit3, Register::E.into()),
-        0x5C => bit(cpu, mmu, SelectedBit::Bit3, Register::H.into()),
-        0x5D => bit(cpu, mmu, SelectedBit::Bit3, Register::L.into()),
-        0x5E => bit(cpu, mmu, SelectedBit::Bit3, BitOpTarget::HLIndirect),
-        0x5F => bit(cpu, mmu, SelectedBit::Bit3, Register::A.into()),
-        0x60 => bit(cpu, mmu, SelectedBit::Bit4, Register::B.into()),
-        0x61 => bit(cpu, mmu, SelectedBit::Bit4, Register::C.into()),
-        0x62 => bit(cpu, mmu, SelectedBit::Bit4, Register::D.into()),
-        0x63 => bit(cpu, mmu, SelectedBit::Bit4, Register::E.into()),
-        0x64 => bit(cpu, mmu, SelectedBit::Bit4, Register::H.into()),
-        0x65 => bit(cpu, mmu, SelectedBit::Bit4, Register::L.into()),
-        0x66 => bit(cpu, mmu, SelectedBit::Bit4, BitOpTarget::HLIndirect),
-        0x67 => bit(cpu, mmu, SelectedBit::Bit4, Register::A.into()),
-        0x68 => bit(cpu, mmu, SelectedBit::Bit5, Register::B.into()),
-        0x69 => bit(cpu, mmu, SelectedBit::Bit5, Register::C.into()),
-        0x6A => bit(cpu, mmu, SelectedBit::Bit5, Register::D.into()),
-        0x6B => bit(cpu, mmu, SelectedBit::Bit5, Register::E.into()),
-        0x6C => bit(cpu, mmu, SelectedBit::Bit5, Register::H.into()),
-        0x6D => bit(cpu, mmu, SelectedBit::Bit5, Register::L.into()),
-        0x6E => bit(cpu, mmu, SelectedBit::Bit5, BitOpTarget::HLIndirect),
-        0x6F => bit(cpu, mmu, SelectedBit::Bit5, Register::A.into()),
-        0x70 => bit(cpu, mmu, SelectedBit::Bit6, Register::B.into()),
-        0x71 => bit(cpu, mmu, SelectedBit::Bit6, Register::C.into()),
-        0x72 => bit(cpu, mmu, SelectedBit::Bit6, Register::D.into()),
-        0x73 => bit(cpu, mmu, SelectedBit::Bit6, Register::E.into()),
-        0x74 => bit(cpu, mmu, SelectedBit::Bit6, Register::H.into()),
-        0x75 => bit(cpu, mmu, SelectedBit::Bit6, Register::L.into()),
-        0x76 => bit(cpu, mmu, SelectedBit::Bit6, BitOpTarget::HLIndirect),
-        0x77 => bit(cpu, mmu, SelectedBit::Bit6, Register::A.into()),
-        0x78 => bit(cpu, mmu, SelectedBit::Bit7, Register::B.into()),
-        0x79 => bit(cpu, mmu, SelectedBit::Bit7, Register::C.into()),
-        0x7A => bit(cpu, mmu, SelectedBit::Bit7, Register::D.into()),
-        0x7B => bit(cpu, mmu, SelectedBit::Bit7, Register::E.into()),
-        0x7C => bit(cpu, mmu, SelectedBit::Bit7, Register::H.into()),
-        0x7D => bit(cpu, mmu, SelectedBit::Bit7, Register::L.into()),
-        0x7E => bit(cpu, mmu, SelectedBit::Bit7, BitOpTarget::HLIndirect),
-        0x7F => bit(cpu, mmu, SelectedBit::Bit7, Register::A.into()),
-        0x80 => res(cpu, mmu, SelectedBit::Bit0, Register::B.into()),
-        0x81 => res(cpu, mmu, SelectedBit::Bit0, Register::C.into()),
-        0x82 => res(cpu, mmu, SelectedBit::Bit0, Register::D.into()),
-        0x83 => res(cpu, mmu, SelectedBit::Bit0, Register::E.into()),
-        0x84 => res(cpu, mmu, SelectedBit::Bit0, Register::H.into()),
-        0x85 => res(cpu, mmu, SelectedBit::Bit0, Register::L.into()),
-        0x86 => res(cpu, mmu, SelectedBit::Bit0, BitOpTarget::HLIndirect),
-        0x87 => res(cpu, mmu, SelectedBit::Bit0, Register::A.into()),
-        0x88 => res(cpu, mmu, SelectedBit::Bit1, Register::B.into()),
-        0x89 => res(cpu, mmu, SelectedBit::Bit1, Register::C.into()),
-        0x8A => res(cpu, mmu, SelectedBit::Bit1, Register::D.into()),
-        0x8B => res(cpu, mmu, SelectedBit::Bit1, Register::E.into()),
-        0x8C => res(cpu, mmu, SelectedBit::Bit1, Register::H.into()),
-        0x8D => res(cpu, mmu, SelectedBit::Bit1, Register::L.into()),
-        0x8E => res(cpu, mmu, SelectedBit::Bit1, BitOpTarget::HLIndirect),
-        0x8F => res(cpu, mmu, SelectedBit::Bit1, Register::A.into()),
-        0x90 => res(cpu, mmu, SelectedBit::Bit2, Register::B.into()),
-        0x91 => res(cpu, mmu, SelectedBit::Bit2, Register::C.into()),
-        0x92 => res(cpu, mmu, SelectedBit::Bit2, Register::D.into()),
-        0x93 => res(cpu, mmu, SelectedBit::Bit2, Register::E.into()),
-        0x94 => res(cpu, mmu, SelectedBit::Bit2, Register::H.into()),
-        0x95 => res(cpu, mmu, SelectedBit::Bit2, Register::L.into()),
-        0x96 => res(cpu, mmu, SelectedBit::Bit2, BitOpTarget::HLIndirect),
-        0x97 => res(cpu, mmu, SelectedBit::Bit2, Register::A.into()),
-        0x98 => res(cpu, mmu, SelectedBit::Bit3, Register::B.into()),
-        0x99 => res(cpu, mmu, SelectedBit::Bit3, Register::C.into()),
-        0x9A => res(cpu, mmu, SelectedBit::Bit3, Register::D.into()),
-        0x9B => res(cpu, mmu, SelectedBit::Bit3, Register::E.into()),
-        0x9C => res(cpu, mmu, SelectedBit::Bit3, Register::H.into()),
-        0x9D => res(cpu, mmu, SelectedBit::Bit3, Register::L.into()),
-        0x9E => res(cpu, mmu, SelectedBit::Bit3, BitOpTarget::HLIndirect),
-        0x9F => res(cpu, mmu, SelectedBit::Bit3, Register::A.into()),
-        0xA0 => res(cpu, mmu, SelectedBit::Bit4, Register::B.into()),
-        0xA1 => res(cpu, mmu, SelectedBit::Bit4, Register::C.into()),
-        0xA2 => res(cpu, mmu, SelectedBit::Bit4, Register::D.into()),
-        0xA3 => res(cpu, mmu, SelectedBit::Bit4, Register::E.into()),
-        0xA4 => res(cpu, mmu, SelectedBit::Bit4, Register::H.into()),
-        0xA5 => res(cpu, mmu, SelectedBit::Bit4, Register::L.into()),
-        0xA6 => res(cpu, mmu, SelectedBit::Bit4, BitOpTarget::HLIndirect),
-        0xA7 => res(cpu, mmu, SelectedBit::Bit4, Register::A.into()),
-        0xA8 => res(cpu, mmu, SelectedBit::Bit5, Register::B.into()),
-        0xA9 => res(cpu, mmu, SelectedBit::Bit5, Register::C.into()),
-        0xAA => res(cpu, mmu, SelectedBit::Bit5, Register::D.into()),
-        0xAB => res(cpu, mmu, SelectedBit::Bit5, Register::E.into()),
-        0xAC => res(cpu, mmu, SelectedBit::Bit5, Register::H.into()),
-        0xAD => res(cpu, mmu, SelectedBit::Bit5, Register::L.into()),
-        0xAE => res(cpu, mmu, SelectedBit::Bit5, BitOpTarget::HLIndirect),
-        0xAF => res(cpu, mmu, SelectedBit::Bit5, Register::A.into()),
-        0xB0 => res(cpu, mmu, SelectedBit::Bit6, Register::B.into()),
-        0xB1 => res(cpu, mmu, SelectedBit::Bit6, Register::C.into()),
-        0xB2 => res(cpu, mmu, SelectedBit::Bit6, Register::D.into()),
-        0xB3 => res(cpu, mmu, SelectedBit::Bit6, Register::E.into()),
-        0xB4 => res(cpu, mmu, SelectedBit::Bit6, Register::H.into()),
-        0xB5 => res(cpu, mmu, SelectedBit::Bit6, Register::L.into()),
-        0xB6 => res(cpu, mmu, SelectedBit::Bit6, BitOpTarget::HLIndirect),
-        0xB7 => res(cpu, mmu, SelectedBit::Bit6, Register::A.into()),
-        0xB8 => res(cpu, mmu, SelectedBit::Bit7, Register::B.into()),
-        0xB9 => res(cpu, mmu, SelectedBit::Bit7, Register::C.into()),
-        0xBA => res(cpu, mmu, SelectedBit::Bit7, Register::D.into()),
-        0xBB => res(cpu, mmu, SelectedBit::Bit7, Register::E.into()),
-        0xBC => res(cpu, mmu, SelectedBit::Bit7, Register::H.into()),
-        0xBD => res(cpu, mmu, SelectedBit::Bit7, Register::L.into()),
-        0xBE => res(cpu, mmu, SelectedBit::Bit7, BitOpTarget::HLIndirect),
-        0xBF => res(cpu, mmu, SelectedBit::Bit7, Register::A.into()),
-        0xC0 => set(cpu, mmu, SelectedBit::Bit0, Register::B.into()),
-        0xC1 => set(cpu, mmu, SelectedBit::Bit0, Register::C.into()),
-        0xC2 => set(cpu, mmu, SelectedBit::Bit0, Register::D.into()),
-        0xC3 => set(cpu, mmu, SelectedBit::Bit0, Register::E.into()),
-        0xC4 => set(cpu, mmu, SelectedBit::Bit0, Register::H.into()),
-        0xC5 => set(cpu, mmu, SelectedBit::Bit0, Register::L.into()),
-        0xC6 => set(cpu, mmu, SelectedBit::Bit0, BitOpTarget::HLIndirect),
-        0xC7 => set(cpu, mmu, SelectedBit::Bit0, Register::A.into()),
-        0xC8 => set(cpu, mmu, SelectedBit::Bit1, Register::B.into()),
-        0xC9 => set(cpu, mmu, SelectedBit::Bit1, Register::C.into()),
-        0xCA => set(cpu, mmu, SelectedBit::Bit1, Register::D.into()),
-        0xCB => set(cpu, mmu, SelectedBit::Bit1, Register::E.into()),
-        0xCC => set(cpu, mmu, SelectedBit::Bit1, Register::H.into()),
-        0xCD => set(cpu, mmu, SelectedBit::Bit1, Register::L.into()),
-        0xCE => set(cpu, mmu, SelectedBit::Bit1, BitOpTarget::HLIndirect),
-        0xCF => set(cpu, mmu, SelectedBit::Bit1, Register::A.into()),
-        0xD0 => set(cpu, mmu, SelectedBit::Bit2, Register::B.into()),
-        0xD1 => set(cpu, mmu, SelectedBit::Bit2, Register::C.into()),
-        0xD2 => set(cpu, mmu, SelectedBit::Bit2, Register::D.into()),
-        0xD3 => set(cpu, mmu, SelectedBit::Bit2, Register::E.into()),
-        0xD4 => set(cpu, mmu, SelectedBit::Bit2, Register::H.into()),
-        0xD5 => set(cpu, mmu, SelectedBit::Bit2, Register::L.into()),
-        0xD6 => set(cpu, mmu, SelectedBit::Bit2, BitOpTarget::HLIndirect),
-        0xD7 => set(cpu, mmu, SelectedBit::Bit2, Register::A.into()),
-        0xD8 => set(cpu, mmu, SelectedBit::Bit3, Register::B.into()),
-        0xD9 => set(cpu, mmu, SelectedBit::Bit3, Register::C.into()),
-        0xDA => set(cpu, mmu, SelectedBit::Bit3, Register::D.into()),
-        0xDB => set(cpu, mmu, SelectedBit::Bit3, Register::E.into()),
-        0xDC => set(cpu, mmu, SelectedBit::Bit3, Register::H.into()),
-        0xDD => set(cpu, mmu, SelectedBit::Bit3, Register::L.into()),
-        0xDE => set(cpu, mmu, SelectedBit::Bit3, BitOpTarget::HLIndirect),
-        0xDF => set(cpu, mmu, SelectedBit::Bit3, Register::A.into()),
-        0xE0 => set(cpu, mmu, SelectedBit::Bit4, Register::B.into()),
-        0xE1 => set(cpu, mmu, SelectedBit::Bit4, Register::C.into()),
-        0xE2 => set(cpu, mmu, SelectedBit::Bit4, Register::D.into()),
-        0xE3 => set(cpu, mmu, SelectedBit::Bit4, Register::E.into()),
-        0xE4 => set(cpu, mmu, SelectedBit::Bit4, Register::H.into()),
-        0xE5 => set(cpu, mmu, SelectedBit::Bit4, Register::L.into()),
-        0xE6 => set(cpu, mmu, SelectedBit::Bit4, BitOpTarget::HLIndirect),
-        0xE7 => set(cpu, mmu, SelectedBit::Bit4, Register::A.into()),
-        0xE8 => set(cpu, mmu, SelectedBit::Bit5, Register::B.into()),
-        0xE9 => set(cpu, mmu, SelectedBit::Bit5, Register::C.into()),
-        0xEA => set(cpu, mmu, SelectedBit::Bit5, Register::D.into()),
-        0xEB => set(cpu, mmu, SelectedBit::Bit5, Register::E.into()),
-        0xEC => set(cpu, mmu, SelectedBit::Bit5, Register::H.into()),
-        0xED => set(cpu, mmu, SelectedBit::Bit5, Register::L.into()),
-        0xEE => set(cpu, mmu, SelectedBit::Bit5, BitOpTarget::HLIndirect),
-        0xEF => set(cpu, mmu, SelectedBit::Bit5, Register::A.into()),
-        0xF0 => set(cpu, mmu, SelectedBit::Bit6, Register::B.into()),
-        0xF1 => set(cpu, mmu, SelectedBit::Bit6, Register::C.into()),
-        0xF2 => set(cpu, mmu, SelectedBit::Bit6, Register::D.into()),
-        0xF3 => set(cpu, mmu, SelectedBit::Bit6, Register::E.into()),
-        0xF4 => set(cpu, mmu, SelectedBit::Bit6, Register::H.into()),
-        0xF5 => set(cpu, mmu, SelectedBit::Bit6, Register::L.into()),
-        0xF6 => set(cpu, mmu, SelectedBit::Bit6, BitOpTarget::HLIndirect),
-        0xF7 => set(cpu, mmu, SelectedBit::Bit6, Register::A.into()),
-        0xF8 => set(cpu, mmu, SelectedBit::Bit7, Register::B.into()),
-        0xF9 => set(cpu, mmu, SelectedBit::Bit7, Register::C.into()),
-        0xFA => set(cpu, mmu, SelectedBit::Bit7, Register::D.into()),
-        0xFB => set(cpu, mmu, SelectedBit::Bit7, Register::E.into()),
-        0xFC => set(cpu, mmu, SelectedBit::Bit7, Register::H.into()),
-        0xFD => set(cpu, mmu, SelectedBit::Bit7, Register::L.into()),
-        0xFE => set(cpu, mmu, SelectedBit::Bit7, BitOpTarget::HLIndirect),
-        0xFF => set(cpu, mmu, SelectedBit::Bit7, Register::A.into()),
-    }
-}
-
-enum BitOpTarget {
-    Register(Register),
-    HLIndirect,
-}
-
-impl std::fmt::Debug for BitOpTarget {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match *self {
-            BitOpTarget::Register(register) => write!(f, "{:?}", register),
-            BitOpTarget::HLIndirect => write!(f, "(HL)"),
-        }
-    }
-}
-
-impl From<Register> for BitOpTarget {
-    fn from(register: Register) -> Self {
-        BitOpTarget::Register(register)
-    }
-}
-
-fn rl(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
-    trace!("RL {:?}", target);
-
-    let (cycles, value) = match target {
-        BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
+pub fn decode(opcode: u8) -> Option<Instruction> {
+    let instruction = match opcode {
+        0x00 => Instruction::new("RLC B", &[]).overlap(rlc_r::<reg::B>),
+        0x01 => Instruction::new("RLC C", &[]).overlap(rlc_r::<reg::C>),
+        0x02 => Instruction::new("RLC D", &[]).overlap(rlc_r::<reg::D>),
+        0x03 => Instruction::new("RLC E", &[]).overlap(rlc_r::<reg::E>),
+        0x04 => Instruction::new("RLC H", &[]).overlap(rlc_r::<reg::H>),
+        0x05 => Instruction::new("RLC L", &[]).overlap(rlc_r::<reg::L>),
+        0x06 => Instruction::new(
+            "RLC (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    rlc_r::<reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x07 => Instruction::new("RLC A", &[]).overlap(rlc_r::<reg::A>),
+        0x08 => Instruction::new("RRC B", &[]).overlap(rrc_r::<reg::B>),
+        0x09 => Instruction::new("RRC C", &[]).overlap(rrc_r::<reg::C>),
+        0x0A => Instruction::new("RRC D", &[]).overlap(rrc_r::<reg::D>),
+        0x0B => Instruction::new("RRC E", &[]).overlap(rrc_r::<reg::E>),
+        0x0C => Instruction::new("RRC H", &[]).overlap(rrc_r::<reg::H>),
+        0x0D => Instruction::new("RRC L", &[]).overlap(rrc_r::<reg::L>),
+        0x0E => Instruction::new(
+            "RRC (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    rrc_r::<reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x0F => Instruction::new("RRC A", &[]).overlap(rrc_r::<reg::A>),
+        0x10 => Instruction::new("RL B", &[]).overlap(rl_r::<reg::B>),
+        0x11 => Instruction::new("RL C", &[]).overlap(rl_r::<reg::C>),
+        0x12 => Instruction::new("RL D", &[]).overlap(rl_r::<reg::D>),
+        0x13 => Instruction::new("RL E", &[]).overlap(rl_r::<reg::E>),
+        0x14 => Instruction::new("RL H", &[]).overlap(rl_r::<reg::H>),
+        0x15 => Instruction::new("RL L", &[]).overlap(rl_r::<reg::L>),
+        0x16 => Instruction::new(
+            "RL (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    rl_r::<reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x17 => Instruction::new("RL A", &[]).overlap(rl_r::<reg::A>),
+        0x18 => Instruction::new("RR B", &[]).overlap(rr_r::<reg::B>),
+        0x19 => Instruction::new("RR C", &[]).overlap(rr_r::<reg::C>),
+        0x1A => Instruction::new("RR D", &[]).overlap(rr_r::<reg::D>),
+        0x1B => Instruction::new("RR E", &[]).overlap(rr_r::<reg::E>),
+        0x1C => Instruction::new("RR H", &[]).overlap(rr_r::<reg::H>),
+        0x1D => Instruction::new("RR L", &[]).overlap(rr_r::<reg::L>),
+        0x1E => Instruction::new(
+            "RR (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    rr_r::<reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x1F => Instruction::new("RR A", &[]).overlap(rr_r::<reg::A>),
+        0x20 => Instruction::new("SLA B", &[]).overlap(sla_r::<reg::B>),
+        0x21 => Instruction::new("SLA C", &[]).overlap(sla_r::<reg::C>),
+        0x22 => Instruction::new("SLA D", &[]).overlap(sla_r::<reg::D>),
+        0x23 => Instruction::new("SLA E", &[]).overlap(sla_r::<reg::E>),
+        0x24 => Instruction::new("SLA H", &[]).overlap(sla_r::<reg::H>),
+        0x25 => Instruction::new("SLA L", &[]).overlap(sla_r::<reg::L>),
+        0x26 => Instruction::new(
+            "SLA (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    sla_r::<reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x27 => Instruction::new("SLA A", &[]).overlap(sla_r::<reg::A>),
+        0x28 => Instruction::new("SRA B", &[]).overlap(sra_r::<reg::B>),
+        0x29 => Instruction::new("SRA C", &[]).overlap(sra_r::<reg::C>),
+        0x2A => Instruction::new("SRA D", &[]).overlap(sra_r::<reg::D>),
+        0x2B => Instruction::new("SRA E", &[]).overlap(sra_r::<reg::E>),
+        0x2C => Instruction::new("SRA H", &[]).overlap(sra_r::<reg::H>),
+        0x2D => Instruction::new("SRA L", &[]).overlap(sra_r::<reg::L>),
+        0x2E => Instruction::new(
+            "SRA (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    sra_r::<reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x2F => Instruction::new("SRA A", &[]).overlap(sra_r::<reg::A>),
+        0x30 => Instruction::new("SWAP B", &[]).overlap(swap_r::<reg::B>),
+        0x31 => Instruction::new("SWAP C", &[]).overlap(swap_r::<reg::C>),
+        0x32 => Instruction::new("SWAP D", &[]).overlap(swap_r::<reg::D>),
+        0x33 => Instruction::new("SWAP E", &[]).overlap(swap_r::<reg::E>),
+        0x34 => Instruction::new("SWAP H", &[]).overlap(swap_r::<reg::H>),
+        0x35 => Instruction::new("SWAP L", &[]).overlap(swap_r::<reg::L>),
+        0x36 => Instruction::new(
+            "SWAP (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    swap_r::<reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x37 => Instruction::new("SWAP A", &[]).overlap(swap_r::<reg::A>),
+        0x38 => Instruction::new("SRL B", &[]).overlap(srl_r::<reg::B>),
+        0x39 => Instruction::new("SRL C", &[]).overlap(srl_r::<reg::C>),
+        0x3A => Instruction::new("SRL D", &[]).overlap(srl_r::<reg::D>),
+        0x3B => Instruction::new("SRL E", &[]).overlap(srl_r::<reg::E>),
+        0x3C => Instruction::new("SRL H", &[]).overlap(srl_r::<reg::H>),
+        0x3D => Instruction::new("SRL L", &[]).overlap(srl_r::<reg::L>),
+        0x3E => Instruction::new(
+            "SRL (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    srl_r::<reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x3F => Instruction::new("SRL A", &[]).overlap(srl_r::<reg::A>),
+        0x40 => Instruction::new("BIT 0, B", &[]).overlap(bit_b_r::<bit::Bit0, reg::B>),
+        0x41 => Instruction::new("BIT 0, C", &[]).overlap(bit_b_r::<bit::Bit0, reg::C>),
+        0x42 => Instruction::new("BIT 0, D", &[]).overlap(bit_b_r::<bit::Bit0, reg::D>),
+        0x43 => Instruction::new("BIT 0, E", &[]).overlap(bit_b_r::<bit::Bit0, reg::E>),
+        0x44 => Instruction::new("BIT 0, H", &[]).overlap(bit_b_r::<bit::Bit0, reg::H>),
+        0x45 => Instruction::new("BIT 0, L", &[]).overlap(bit_b_r::<bit::Bit0, reg::L>),
+        0x46 => Instruction::new("BIT 0, (HL)", &[Read(ld_r_indirect::<reg::Z, ind::HL>)])
+            .overlap(bit_b_r::<bit::Bit0, reg::Z>),
+        0x47 => Instruction::new("BIT 0, A", &[]).overlap(bit_b_r::<bit::Bit0, reg::A>),
+        0x48 => Instruction::new("BIT 1, B", &[]).overlap(bit_b_r::<bit::Bit1, reg::B>),
+        0x49 => Instruction::new("BIT 1, C", &[]).overlap(bit_b_r::<bit::Bit1, reg::C>),
+        0x4A => Instruction::new("BIT 1, D", &[]).overlap(bit_b_r::<bit::Bit1, reg::D>),
+        0x4B => Instruction::new("BIT 1, E", &[]).overlap(bit_b_r::<bit::Bit1, reg::E>),
+        0x4C => Instruction::new("BIT 1, H", &[]).overlap(bit_b_r::<bit::Bit1, reg::H>),
+        0x4D => Instruction::new("BIT 1, L", &[]).overlap(bit_b_r::<bit::Bit1, reg::L>),
+        0x4E => Instruction::new("BIT 1, (HL)", &[Read(ld_r_indirect::<reg::Z, ind::HL>)])
+            .overlap(bit_b_r::<bit::Bit1, reg::Z>),
+        0x4F => Instruction::new("BIT 1, A", &[]).overlap(bit_b_r::<bit::Bit1, reg::A>),
+        0x50 => Instruction::new("BIT 2, B", &[]).overlap(bit_b_r::<bit::Bit2, reg::B>),
+        0x51 => Instruction::new("BIT 2, C", &[]).overlap(bit_b_r::<bit::Bit2, reg::C>),
+        0x52 => Instruction::new("BIT 2, D", &[]).overlap(bit_b_r::<bit::Bit2, reg::D>),
+        0x53 => Instruction::new("BIT 2, E", &[]).overlap(bit_b_r::<bit::Bit2, reg::E>),
+        0x54 => Instruction::new("BIT 2, H", &[]).overlap(bit_b_r::<bit::Bit2, reg::H>),
+        0x55 => Instruction::new("BIT 2, L", &[]).overlap(bit_b_r::<bit::Bit2, reg::L>),
+        0x56 => Instruction::new("BIT 2, (HL)", &[Read(ld_r_indirect::<reg::Z, ind::HL>)])
+            .overlap(bit_b_r::<bit::Bit2, reg::Z>),
+        0x57 => Instruction::new("BIT 2, A", &[]).overlap(bit_b_r::<bit::Bit2, reg::A>),
+        0x58 => Instruction::new("BIT 3, B", &[]).overlap(bit_b_r::<bit::Bit3, reg::B>),
+        0x59 => Instruction::new("BIT 3, C", &[]).overlap(bit_b_r::<bit::Bit3, reg::C>),
+        0x5A => Instruction::new("BIT 3, D", &[]).overlap(bit_b_r::<bit::Bit3, reg::D>),
+        0x5B => Instruction::new("BIT 3, E", &[]).overlap(bit_b_r::<bit::Bit3, reg::E>),
+        0x5C => Instruction::new("BIT 3, H", &[]).overlap(bit_b_r::<bit::Bit3, reg::H>),
+        0x5D => Instruction::new("BIT 3, L", &[]).overlap(bit_b_r::<bit::Bit3, reg::L>),
+        0x5E => Instruction::new("BIT 3, (HL)", &[Read(ld_r_indirect::<reg::Z, ind::HL>)])
+            .overlap(bit_b_r::<bit::Bit3, reg::Z>),
+        0x5F => Instruction::new("BIT 3, A", &[]).overlap(bit_b_r::<bit::Bit3, reg::A>),
+        0x60 => Instruction::new("BIT 4, B", &[]).overlap(bit_b_r::<bit::Bit4, reg::B>),
+        0x61 => Instruction::new("BIT 4, C", &[]).overlap(bit_b_r::<bit::Bit4, reg::C>),
+        0x62 => Instruction::new("BIT 4, D", &[]).overlap(bit_b_r::<bit::Bit4, reg::D>),
+        0x63 => Instruction::new("BIT 4, E", &[]).overlap(bit_b_r::<bit::Bit4, reg::E>),
+        0x64 => Instruction::new("BIT 4, H", &[]).overlap(bit_b_r::<bit::Bit4, reg::H>),
+        0x65 => Instruction::new("BIT 4, L", &[]).overlap(bit_b_r::<bit::Bit4, reg::L>),
+        0x66 => Instruction::new("BIT 4, (HL)", &[Read(ld_r_indirect::<reg::Z, ind::HL>)])
+            .overlap(bit_b_r::<bit::Bit4, reg::Z>),
+        0x67 => Instruction::new("BIT 4, A", &[]).overlap(bit_b_r::<bit::Bit4, reg::A>),
+        0x68 => Instruction::new("BIT 5, B", &[]).overlap(bit_b_r::<bit::Bit5, reg::B>),
+        0x69 => Instruction::new("BIT 5, C", &[]).overlap(bit_b_r::<bit::Bit5, reg::C>),
+        0x6A => Instruction::new("BIT 5, D", &[]).overlap(bit_b_r::<bit::Bit5, reg::D>),
+        0x6B => Instruction::new("BIT 5, E", &[]).overlap(bit_b_r::<bit::Bit5, reg::E>),
+        0x6C => Instruction::new("BIT 5, H", &[]).overlap(bit_b_r::<bit::Bit5, reg::H>),
+        0x6D => Instruction::new("BIT 5, L", &[]).overlap(bit_b_r::<bit::Bit5, reg::L>),
+        0x6E => Instruction::new("BIT 5, (HL)", &[Read(ld_r_indirect::<reg::Z, ind::HL>)])
+            .overlap(bit_b_r::<bit::Bit5, reg::Z>),
+        0x6F => Instruction::new("BIT 5, A", &[]).overlap(bit_b_r::<bit::Bit5, reg::A>),
+        0x70 => Instruction::new("BIT 6, B", &[]).overlap(bit_b_r::<bit::Bit6, reg::B>),
+        0x71 => Instruction::new("BIT 6, C", &[]).overlap(bit_b_r::<bit::Bit6, reg::C>),
+        0x72 => Instruction::new("BIT 6, D", &[]).overlap(bit_b_r::<bit::Bit6, reg::D>),
+        0x73 => Instruction::new("BIT 6, E", &[]).overlap(bit_b_r::<bit::Bit6, reg::E>),
+        0x74 => Instruction::new("BIT 6, H", &[]).overlap(bit_b_r::<bit::Bit6, reg::H>),
+        0x75 => Instruction::new("BIT 6, L", &[]).overlap(bit_b_r::<bit::Bit6, reg::L>),
+        0x76 => Instruction::new("BIT 6, (HL)", &[Read(ld_r_indirect::<reg::Z, ind::HL>)])
+            .overlap(bit_b_r::<bit::Bit6, reg::Z>),
+        0x77 => Instruction::new("BIT 6, A", &[]).overlap(bit_b_r::<bit::Bit6, reg::A>),
+        0x78 => Instruction::new("BIT 7, B", &[]).overlap(bit_b_r::<bit::Bit7, reg::B>),
+        0x79 => Instruction::new("BIT 7, C", &[]).overlap(bit_b_r::<bit::Bit7, reg::C>),
+        0x7A => Instruction::new("BIT 7, D", &[]).overlap(bit_b_r::<bit::Bit7, reg::D>),
+        0x7B => Instruction::new("BIT 7, E", &[]).overlap(bit_b_r::<bit::Bit7, reg::E>),
+        0x7C => Instruction::new("BIT 7, H", &[]).overlap(bit_b_r::<bit::Bit7, reg::H>),
+        0x7D => Instruction::new("BIT 7, L", &[]).overlap(bit_b_r::<bit::Bit7, reg::L>),
+        0x7E => Instruction::new("BIT 7, (HL)", &[Read(ld_r_indirect::<reg::Z, ind::HL>)])
+            .overlap(bit_b_r::<bit::Bit7, reg::Z>),
+        0x7F => Instruction::new("BIT 7, A", &[]).overlap(bit_b_r::<bit::Bit7, reg::A>),
+        0x80 => Instruction::new("RES 0, B", &[]).overlap(res_b_r::<bit::Bit0, reg::B>),
+        0x81 => Instruction::new("RES 0, C", &[]).overlap(res_b_r::<bit::Bit0, reg::C>),
+        0x82 => Instruction::new("RES 0, D", &[]).overlap(res_b_r::<bit::Bit0, reg::D>),
+        0x83 => Instruction::new("RES 0, E", &[]).overlap(res_b_r::<bit::Bit0, reg::E>),
+        0x84 => Instruction::new("RES 0, H", &[]).overlap(res_b_r::<bit::Bit0, reg::H>),
+        0x85 => Instruction::new("RES 0, L", &[]).overlap(res_b_r::<bit::Bit0, reg::L>),
+        0x86 => Instruction::new(
+            "RES 0, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    res_b_r::<bit::Bit0, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x87 => Instruction::new("RES 0, A", &[]).overlap(res_b_r::<bit::Bit0, reg::A>),
+        0x88 => Instruction::new("RES 1, B", &[]).overlap(res_b_r::<bit::Bit1, reg::B>),
+        0x89 => Instruction::new("RES 1, C", &[]).overlap(res_b_r::<bit::Bit1, reg::C>),
+        0x8A => Instruction::new("RES 1, D", &[]).overlap(res_b_r::<bit::Bit1, reg::D>),
+        0x8B => Instruction::new("RES 1, E", &[]).overlap(res_b_r::<bit::Bit1, reg::E>),
+        0x8C => Instruction::new("RES 1, H", &[]).overlap(res_b_r::<bit::Bit1, reg::H>),
+        0x8D => Instruction::new("RES 1, L", &[]).overlap(res_b_r::<bit::Bit1, reg::L>),
+        0x8E => Instruction::new(
+            "RES 1, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    res_b_r::<bit::Bit1, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x8F => Instruction::new("RES 1, A", &[]).overlap(res_b_r::<bit::Bit1, reg::A>),
+        0x90 => Instruction::new("RES 2, B", &[]).overlap(res_b_r::<bit::Bit2, reg::B>),
+        0x91 => Instruction::new("RES 2, C", &[]).overlap(res_b_r::<bit::Bit2, reg::C>),
+        0x92 => Instruction::new("RES 2, D", &[]).overlap(res_b_r::<bit::Bit2, reg::D>),
+        0x93 => Instruction::new("RES 2, E", &[]).overlap(res_b_r::<bit::Bit2, reg::E>),
+        0x94 => Instruction::new("RES 2, H", &[]).overlap(res_b_r::<bit::Bit2, reg::H>),
+        0x95 => Instruction::new("RES 2, L", &[]).overlap(res_b_r::<bit::Bit2, reg::L>),
+        0x96 => Instruction::new(
+            "RES 2, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    res_b_r::<bit::Bit2, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x97 => Instruction::new("RES 2, A", &[]).overlap(res_b_r::<bit::Bit2, reg::A>),
+        0x98 => Instruction::new("RES 3, B", &[]).overlap(res_b_r::<bit::Bit3, reg::B>),
+        0x99 => Instruction::new("RES 3, C", &[]).overlap(res_b_r::<bit::Bit3, reg::C>),
+        0x9A => Instruction::new("RES 3, D", &[]).overlap(res_b_r::<bit::Bit3, reg::D>),
+        0x9B => Instruction::new("RES 3, E", &[]).overlap(res_b_r::<bit::Bit3, reg::E>),
+        0x9C => Instruction::new("RES 3, H", &[]).overlap(res_b_r::<bit::Bit3, reg::H>),
+        0x9D => Instruction::new("RES 3, L", &[]).overlap(res_b_r::<bit::Bit3, reg::L>),
+        0x9E => Instruction::new(
+            "RES 3, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    res_b_r::<bit::Bit3, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0x9F => Instruction::new("RES 3, A", &[]).overlap(res_b_r::<bit::Bit3, reg::A>),
+        0xA0 => Instruction::new("RES 4, B", &[]).overlap(res_b_r::<bit::Bit4, reg::B>),
+        0xA1 => Instruction::new("RES 4, C", &[]).overlap(res_b_r::<bit::Bit4, reg::C>),
+        0xA2 => Instruction::new("RES 4, D", &[]).overlap(res_b_r::<bit::Bit4, reg::D>),
+        0xA3 => Instruction::new("RES 4, E", &[]).overlap(res_b_r::<bit::Bit4, reg::E>),
+        0xA4 => Instruction::new("RES 4, H", &[]).overlap(res_b_r::<bit::Bit4, reg::H>),
+        0xA5 => Instruction::new("RES 4, L", &[]).overlap(res_b_r::<bit::Bit4, reg::L>),
+        0xA6 => Instruction::new(
+            "RES 4, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    res_b_r::<bit::Bit4, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xA7 => Instruction::new("RES 4, A", &[]).overlap(res_b_r::<bit::Bit4, reg::A>),
+        0xA8 => Instruction::new("RES 5, B", &[]).overlap(res_b_r::<bit::Bit5, reg::B>),
+        0xA9 => Instruction::new("RES 5, C", &[]).overlap(res_b_r::<bit::Bit5, reg::C>),
+        0xAA => Instruction::new("RES 5, D", &[]).overlap(res_b_r::<bit::Bit5, reg::D>),
+        0xAB => Instruction::new("RES 5, E", &[]).overlap(res_b_r::<bit::Bit5, reg::E>),
+        0xAC => Instruction::new("RES 5, H", &[]).overlap(res_b_r::<bit::Bit5, reg::H>),
+        0xAD => Instruction::new("RES 5, L", &[]).overlap(res_b_r::<bit::Bit5, reg::L>),
+        0xAE => Instruction::new(
+            "RES 5, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    res_b_r::<bit::Bit5, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xAF => Instruction::new("RES 5, A", &[]).overlap(res_b_r::<bit::Bit5, reg::A>),
+        0xB0 => Instruction::new("RES 6, B", &[]).overlap(res_b_r::<bit::Bit6, reg::B>),
+        0xB1 => Instruction::new("RES 6, C", &[]).overlap(res_b_r::<bit::Bit6, reg::C>),
+        0xB2 => Instruction::new("RES 6, D", &[]).overlap(res_b_r::<bit::Bit6, reg::D>),
+        0xB3 => Instruction::new("RES 6, E", &[]).overlap(res_b_r::<bit::Bit6, reg::E>),
+        0xB4 => Instruction::new("RES 6, H", &[]).overlap(res_b_r::<bit::Bit6, reg::H>),
+        0xB5 => Instruction::new("RES 6, L", &[]).overlap(res_b_r::<bit::Bit6, reg::L>),
+        0xB6 => Instruction::new(
+            "RES 6, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    res_b_r::<bit::Bit6, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xB7 => Instruction::new("RES 6, A", &[]).overlap(res_b_r::<bit::Bit6, reg::A>),
+        0xB8 => Instruction::new("RES 7, B", &[]).overlap(res_b_r::<bit::Bit7, reg::B>),
+        0xB9 => Instruction::new("RES 7, C", &[]).overlap(res_b_r::<bit::Bit7, reg::C>),
+        0xBA => Instruction::new("RES 7, D", &[]).overlap(res_b_r::<bit::Bit7, reg::D>),
+        0xBB => Instruction::new("RES 7, E", &[]).overlap(res_b_r::<bit::Bit7, reg::E>),
+        0xBC => Instruction::new("RES 7, H", &[]).overlap(res_b_r::<bit::Bit7, reg::H>),
+        0xBD => Instruction::new("RES 7, L", &[]).overlap(res_b_r::<bit::Bit7, reg::L>),
+        0xBE => Instruction::new(
+            "RES 7, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    res_b_r::<bit::Bit7, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xBF => Instruction::new("RES 7, A", &[]).overlap(res_b_r::<bit::Bit7, reg::A>),
+        0xC0 => Instruction::new("SET 0, B", &[]).overlap(set_b_r::<bit::Bit0, reg::B>),
+        0xC1 => Instruction::new("SET 0, C", &[]).overlap(set_b_r::<bit::Bit0, reg::C>),
+        0xC2 => Instruction::new("SET 0, D", &[]).overlap(set_b_r::<bit::Bit0, reg::D>),
+        0xC3 => Instruction::new("SET 0, E", &[]).overlap(set_b_r::<bit::Bit0, reg::E>),
+        0xC4 => Instruction::new("SET 0, H", &[]).overlap(set_b_r::<bit::Bit0, reg::H>),
+        0xC5 => Instruction::new("SET 0, L", &[]).overlap(set_b_r::<bit::Bit0, reg::L>),
+        0xC6 => Instruction::new(
+            "SET 0, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    set_b_r::<bit::Bit0, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xC7 => Instruction::new("SET 0, A", &[]).overlap(set_b_r::<bit::Bit0, reg::A>),
+        0xC8 => Instruction::new("SET 1, B", &[]).overlap(set_b_r::<bit::Bit1, reg::B>),
+        0xC9 => Instruction::new("SET 1, C", &[]).overlap(set_b_r::<bit::Bit1, reg::C>),
+        0xCA => Instruction::new("SET 1, D", &[]).overlap(set_b_r::<bit::Bit1, reg::D>),
+        0xCB => Instruction::new("SET 1, E", &[]).overlap(set_b_r::<bit::Bit1, reg::E>),
+        0xCC => Instruction::new("SET 1, H", &[]).overlap(set_b_r::<bit::Bit1, reg::H>),
+        0xCD => Instruction::new("SET 1, L", &[]).overlap(set_b_r::<bit::Bit1, reg::L>),
+        0xCE => Instruction::new(
+            "SET 1, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    set_b_r::<bit::Bit1, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xCF => Instruction::new("SET 1, A", &[]).overlap(set_b_r::<bit::Bit1, reg::A>),
+        0xD0 => Instruction::new("SET 2, B", &[]).overlap(set_b_r::<bit::Bit2, reg::B>),
+        0xD1 => Instruction::new("SET 2, C", &[]).overlap(set_b_r::<bit::Bit2, reg::C>),
+        0xD2 => Instruction::new("SET 2, D", &[]).overlap(set_b_r::<bit::Bit2, reg::D>),
+        0xD3 => Instruction::new("SET 2, E", &[]).overlap(set_b_r::<bit::Bit2, reg::E>),
+        0xD4 => Instruction::new("SET 2, H", &[]).overlap(set_b_r::<bit::Bit2, reg::H>),
+        0xD5 => Instruction::new("SET 2, L", &[]).overlap(set_b_r::<bit::Bit2, reg::L>),
+        0xD6 => Instruction::new(
+            "SET 2, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    set_b_r::<bit::Bit2, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xD7 => Instruction::new("SET 2, A", &[]).overlap(set_b_r::<bit::Bit2, reg::A>),
+        0xD8 => Instruction::new("SET 3, B", &[]).overlap(set_b_r::<bit::Bit3, reg::B>),
+        0xD9 => Instruction::new("SET 3, C", &[]).overlap(set_b_r::<bit::Bit3, reg::C>),
+        0xDA => Instruction::new("SET 3, D", &[]).overlap(set_b_r::<bit::Bit3, reg::D>),
+        0xDB => Instruction::new("SET 3, E", &[]).overlap(set_b_r::<bit::Bit3, reg::E>),
+        0xDC => Instruction::new("SET 3, H", &[]).overlap(set_b_r::<bit::Bit3, reg::H>),
+        0xDD => Instruction::new("SET 3, L", &[]).overlap(set_b_r::<bit::Bit3, reg::L>),
+        0xDE => Instruction::new(
+            "SET 3, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    set_b_r::<bit::Bit3, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xDF => Instruction::new("SET 3, A", &[]).overlap(set_b_r::<bit::Bit3, reg::A>),
+        0xE0 => Instruction::new("SET 4, B", &[]).overlap(set_b_r::<bit::Bit4, reg::B>),
+        0xE1 => Instruction::new("SET 4, C", &[]).overlap(set_b_r::<bit::Bit4, reg::C>),
+        0xE2 => Instruction::new("SET 4, D", &[]).overlap(set_b_r::<bit::Bit4, reg::D>),
+        0xE3 => Instruction::new("SET 4, E", &[]).overlap(set_b_r::<bit::Bit4, reg::E>),
+        0xE4 => Instruction::new("SET 4, H", &[]).overlap(set_b_r::<bit::Bit4, reg::H>),
+        0xE5 => Instruction::new("SET 4, L", &[]).overlap(set_b_r::<bit::Bit4, reg::L>),
+        0xE6 => Instruction::new(
+            "SET 4, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    set_b_r::<bit::Bit4, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xE7 => Instruction::new("SET 4, A", &[]).overlap(set_b_r::<bit::Bit4, reg::A>),
+        0xE8 => Instruction::new("SET 5, B", &[]).overlap(set_b_r::<bit::Bit5, reg::B>),
+        0xE9 => Instruction::new("SET 5, C", &[]).overlap(set_b_r::<bit::Bit5, reg::C>),
+        0xEA => Instruction::new("SET 5, D", &[]).overlap(set_b_r::<bit::Bit5, reg::D>),
+        0xEB => Instruction::new("SET 5, E", &[]).overlap(set_b_r::<bit::Bit5, reg::E>),
+        0xEC => Instruction::new("SET 5, H", &[]).overlap(set_b_r::<bit::Bit5, reg::H>),
+        0xED => Instruction::new("SET 5, L", &[]).overlap(set_b_r::<bit::Bit5, reg::L>),
+        0xEE => Instruction::new(
+            "SET 5, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    set_b_r::<bit::Bit5, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xEF => Instruction::new("SET 5, A", &[]).overlap(set_b_r::<bit::Bit5, reg::A>),
+        0xF0 => Instruction::new("SET 6, B", &[]).overlap(set_b_r::<bit::Bit6, reg::B>),
+        0xF1 => Instruction::new("SET 6, C", &[]).overlap(set_b_r::<bit::Bit6, reg::C>),
+        0xF2 => Instruction::new("SET 6, D", &[]).overlap(set_b_r::<bit::Bit6, reg::D>),
+        0xF3 => Instruction::new("SET 6, E", &[]).overlap(set_b_r::<bit::Bit6, reg::E>),
+        0xF4 => Instruction::new("SET 6, H", &[]).overlap(set_b_r::<bit::Bit6, reg::H>),
+        0xF5 => Instruction::new("SET 6, L", &[]).overlap(set_b_r::<bit::Bit6, reg::L>),
+        0xF6 => Instruction::new(
+            "SET 6, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    set_b_r::<bit::Bit6, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xF7 => Instruction::new("SET 6, A", &[]).overlap(set_b_r::<bit::Bit6, reg::A>),
+        0xF8 => Instruction::new("SET 7, B", &[]).overlap(set_b_r::<bit::Bit7, reg::B>),
+        0xF9 => Instruction::new("SET 7, C", &[]).overlap(set_b_r::<bit::Bit7, reg::C>),
+        0xFA => Instruction::new("SET 7, D", &[]).overlap(set_b_r::<bit::Bit7, reg::D>),
+        0xFB => Instruction::new("SET 7, E", &[]).overlap(set_b_r::<bit::Bit7, reg::E>),
+        0xFC => Instruction::new("SET 7, H", &[]).overlap(set_b_r::<bit::Bit7, reg::H>),
+        0xFD => Instruction::new("SET 7, L", &[]).overlap(set_b_r::<bit::Bit7, reg::L>),
+        0xFE => Instruction::new(
+            "SET 7, (HL)",
+            &[
+                Read(ld_r_indirect::<reg::Z, ind::HL>),
+                Write(|cpu, mmu| {
+                    set_b_r::<bit::Bit7, reg::Z>(cpu);
+                    ld_indirect_r::<ind::HL, reg::Z>(cpu, mmu);
+                }),
+            ],
+        ),
+        0xFF => Instruction::new("SET 7, A", &[]).overlap(set_b_r::<bit::Bit7, reg::A>),
     };
 
-    let flags = &mut cpu.registers.af.f;
-    let carry = flags.c as u8;
-    let result = (value << 1) | carry;
-
-    flags.check_zero(result);
-    flags.n = false;
-    flags.h = false;
-    flags.set_carry_from_bit(value, 7);
-
-    match target {
-        BitOpTarget::Register(register) => store_to_register(cpu, register, result),
-        BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
-    }
-
-    Ok(cycles)
-}
-
-fn rlc(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
-    trace!("RLC {:?}", target);
-
-    let (cycles, value) = match target {
-        BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
-    };
-
-    let result = value.rotate_left(1);
-
-    let flags = &mut cpu.registers.af.f;
-    flags.check_zero(result);
-    flags.n = false;
-    flags.h = false;
-    flags.set_carry_from_bit(value, 7);
-
-    match target {
-        BitOpTarget::Register(register) => store_to_register(cpu, register, result),
-        BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
-    }
-
-    Ok(cycles)
-}
-
-fn rr(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
-    trace!("RR {:?}", target);
-
-    let (cycles, value) = match target {
-        BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
-    };
-
-    let flags = &mut cpu.registers.af.f;
-    let carry_into_msb = (flags.c as u8) << 7;
-    let result = (value >> 1) | carry_into_msb;
-
-    flags.check_zero(result);
-    flags.n = false;
-    flags.h = false;
-    flags.set_carry_from_bit(value, 0);
-
-    match target {
-        BitOpTarget::Register(register) => store_to_register(cpu, register, result),
-        BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
-    }
-
-    Ok(cycles)
-}
-
-fn rrc(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
-    trace!("RRC {:?}", target);
-
-    let (cycles, value) = match target {
-        BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
-    };
-
-    let result = value.rotate_right(1);
-
-    let flags = &mut cpu.registers.af.f;
-    flags.check_zero(result);
-    flags.n = false;
-    flags.h = false;
-    flags.set_carry_from_bit(value, 0);
-
-    match target {
-        BitOpTarget::Register(register) => store_to_register(cpu, register, result),
-        BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
-    }
-
-    Ok(cycles)
-}
-
-fn sla(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
-    trace!("SLA {:?}", target);
-
-    let (cycles, value) = match target {
-        BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
-    };
-
-    let result = value << 1;
-
-    let flags = &mut cpu.registers.af.f;
-    flags.check_zero(result);
-    flags.n = false;
-    flags.h = false;
-    flags.set_carry_from_bit(value, 7);
-
-    match target {
-        BitOpTarget::Register(register) => store_to_register(cpu, register, result),
-        BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
-    }
-
-    Ok(cycles)
-}
-
-fn sra(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
-    trace!("SRA {:?}", target);
-
-    let (cycles, value) = match target {
-        BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
-    };
-
-    let msb = value & 0x80;
-    let result = (value >> 1) | msb;
-
-    let flags = &mut cpu.registers.af.f;
-    flags.check_zero(result);
-    flags.n = false;
-    flags.h = false;
-    flags.set_carry_from_bit(value, 0);
-
-    match target {
-        BitOpTarget::Register(register) => store_to_register(cpu, register, result),
-        BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
-    }
-
-    Ok(cycles)
-}
-
-fn srl(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
-    trace!("SRL {:?}", target);
-
-    let (cycles, value) = match target {
-        BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
-    };
-
-    let result = value >> 1;
-
-    let flags = &mut cpu.registers.af.f;
-    flags.check_zero(result);
-    flags.n = false;
-    flags.h = false;
-    flags.set_carry_from_bit(value, 0);
-
-    match target {
-        BitOpTarget::Register(register) => store_to_register(cpu, register, result),
-        BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
-    }
-
-    Ok(cycles)
-}
-
-fn swap(cpu: &mut Cpu, mmu: &mut Mmu, target: BitOpTarget) -> Result<u16, InstructionError> {
-    trace!("SWAP {:?}", target);
-
-    let (cycles, value) = match target {
-        BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
-    };
-
-    let low_nibble = value >> 4;
-    let high_nibble = value << 4;
-    let result = low_nibble | high_nibble;
-
-    let flags = &mut cpu.registers.af.f;
-    flags.check_zero(result);
-    flags.n = false;
-    flags.h = false;
-    flags.c = false;
-
-    match target {
-        BitOpTarget::Register(register) => store_to_register(cpu, register, result),
-        BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
-    }
-
-    Ok(cycles)
-}
-
-#[repr(u8)]
-#[derive(Clone, Copy)]
-enum SelectedBit {
-    Bit0,
-    Bit1,
-    Bit2,
-    Bit3,
-    Bit4,
-    Bit5,
-    Bit6,
-    Bit7,
-}
-
-impl std::fmt::Debug for SelectedBit {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", *self as u8)
-    }
-}
-
-fn bit(
-    cpu: &mut Cpu,
-    mmu: &mut Mmu,
-    bit: SelectedBit,
-    target: BitOpTarget,
-) -> Result<u16, InstructionError> {
-    trace!("BIT {:?}, {:?}", bit, target);
-
-    let (cycles, value) = match target {
-        BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (12, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
-    };
-
-    let mask = 1 << bit as u8;
-    let result = value & mask;
-
-    let flags = &mut cpu.registers.af.f;
-    flags.check_zero(result);
-    flags.n = false;
-    flags.h = true;
-
-    Ok(cycles)
-}
-
-fn res(
-    cpu: &mut Cpu,
-    mmu: &mut Mmu,
-    bit: SelectedBit,
-    target: BitOpTarget,
-) -> Result<u16, InstructionError> {
-    trace!("RES {:?}, {:?}", bit, target);
-
-    let (cycles, value) = match target {
-        BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
-    };
-
-    let mask = !(1 << bit as u8);
-    let result = value & mask;
-
-    match target {
-        BitOpTarget::Register(register) => store_to_register(cpu, register, result),
-        BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
-    }
-
-    Ok(cycles)
-}
-
-fn set(
-    cpu: &mut Cpu,
-    mmu: &mut Mmu,
-    bit: SelectedBit,
-    target: BitOpTarget,
-) -> Result<u16, InstructionError> {
-    trace!("SET {:?}, {:?}", bit, target);
-
-    let (cycles, value) = match target {
-        BitOpTarget::Register(register) => (8, load_from_register(cpu, register)),
-        BitOpTarget::HLIndirect => (16, mmu.read_byte(get_indirect_address(cpu, Indirect::HL))),
-    };
-
-    let mask = 1 << bit as u8;
-    let result = value | mask;
-
-    match target {
-        BitOpTarget::Register(register) => store_to_register(cpu, register, result),
-        BitOpTarget::HLIndirect => mmu.write_byte(get_indirect_address(cpu, Indirect::HL), result),
-    }
-
-    Ok(cycles)
+    Some(instruction)
 }

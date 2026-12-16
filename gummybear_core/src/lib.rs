@@ -10,14 +10,12 @@ mod mmu;
 mod ppu;
 mod serial;
 mod timer;
-mod utils;
 
 use log::{error, info};
 
 use cpu::{Cpu, CPU_CLOCK_SPEED};
-use instructions::step_instruction;
+use instructions::{dispatch_interrupt, step_instruction};
 use mmu::Mmu;
-use utils::push_to_stack;
 
 pub use apu::{SAMPLE_BUFFER_SIZE, SAMPLE_RATE};
 pub use joypad::{ActionButton, DirectionalButton, JoypadButton};
@@ -33,7 +31,6 @@ const CYCLES_PER_FRAME: usize = CPU_CLOCK_SPEED / FRAME_PER_SECOND;
 const DMA_STEP_CYCLES: u16 = 4;
 const STOP_CYCLES: u16 = 4;
 const HALT_CYCLES: u16 = 4;
-const INTERRUPT_TRIGGERED_CYCLES: u16 = 20;
 
 const UNUSED_BYTE: u8 = 0xFF;
 
@@ -121,8 +118,6 @@ impl Core {
                 .or_else(|| self.handle_interrupts())
                 .unwrap_or_else(|| step_instruction(&mut self.cpu, &mut self.mmu));
 
-            self.mmu.step(cpu_cycles, self.cpu.stopped);
-
             cycles_this_frame += cpu_cycles as usize;
         }
 
@@ -139,6 +134,8 @@ impl Core {
 
         self.mmu.step_dma();
 
+        self.mmu.step(DMA_STEP_CYCLES, self.cpu.stopped);
+
         Some(DMA_STEP_CYCLES)
     }
 
@@ -151,6 +148,8 @@ impl Core {
             self.cpu.stopped = false;
         }
 
+        self.mmu.step(STOP_CYCLES, self.cpu.stopped);
+
         Some(STOP_CYCLES)
     }
 
@@ -160,28 +159,20 @@ impl Core {
         }
 
         if self.mmu.interrupts.has_pending() {
-            self.cpu.halt_bug = !self.cpu.ime.is_enabled();
             self.cpu.halted = false;
             return None;
         }
+
+        self.mmu.step(HALT_CYCLES, self.cpu.stopped);
 
         Some(HALT_CYCLES)
     }
 
     fn handle_interrupts(&mut self) -> Option<u16> {
-        if !self.cpu.ime.is_enabled() {
+        if !self.cpu.ime.is_enabled() || !self.mmu.interrupts.has_pending() {
             return None;
         }
 
-        let source = self.mmu.interrupts.take_next()?;
-
-        self.cpu.ime.disable();
-
-        let pc = self.cpu.registers.pc;
-        push_to_stack(&mut self.cpu, &mut self.mmu, pc);
-
-        self.cpu.registers.pc = source.address();
-
-        Some(INTERRUPT_TRIGGERED_CYCLES)
+        Some(dispatch_interrupt(&mut self.cpu, &mut self.mmu))
     }
 }

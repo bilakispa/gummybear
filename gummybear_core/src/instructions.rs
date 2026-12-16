@@ -1,11 +1,22 @@
 mod basic_instructions;
 mod cb_instructions;
 mod helpers;
+mod instruction;
+mod interrupt_dispatch;
+mod m_cycle;
 
-use log::error;
+use log::{error, trace};
 
-use crate::{cpu::Cpu, mmu::Mmu};
-use helpers::read_byte_from_pc;
+use crate::{
+    cpu::{Cpu, T_CYCLES_PER_M_CYCLE},
+    mmu::Mmu,
+};
+use helpers::fetch_opcode;
+use MCycle::Read;
+
+pub use instruction::Instruction;
+pub use interrupt_dispatch::dispatch_interrupt;
+pub use m_cycle::MCycle;
 
 #[derive(Debug)]
 pub enum OpcodeTable {
@@ -13,54 +24,67 @@ pub enum OpcodeTable {
     CB,
 }
 
-pub enum InstructionError {
-    UnknownOpcode(u8),
-}
-
 pub fn step_instruction(cpu: &mut Cpu, mmu: &mut Mmu) -> u16 {
     cpu.ime.process_scheduled();
 
-    let (table, opcode) = fetch(cpu, mmu);
-    let result = execute(table, opcode, cpu, mmu);
+    let mut m_cycles = 0;
 
-    match result {
-        Ok(cycles) => cycles,
-        Err(InstructionError::UnknownOpcode(opcode)) => {
-            error!(
-                "Unknown opcode: 0x{:02x} skipping. (PC: {:x})",
-                opcode, cpu.registers.pc
-            );
-            1
+    let table = if cpu.ir.is_cb_prefix() {
+        m_cycles += fetch(cpu, mmu);
+        OpcodeTable::CB
+    } else {
+        OpcodeTable::Basic
+    };
+
+    let opcode = cpu.ir.into();
+
+    match decode(&table, opcode) {
+        Some(instruction) => m_cycles += execute(cpu, mmu, &instruction),
+        None => error!(
+            "Unknown opcode: 0x{:02x} skipping. (PC: {:x})",
+            opcode, cpu.registers.pc
+        ),
+    }
+
+    m_cycles += fetch(cpu, mmu);
+
+    m_cycles * T_CYCLES_PER_M_CYCLE
+}
+
+fn fetch(cpu: &mut Cpu, mmu: &mut Mmu) -> u16 {
+    run_cycles(cpu, mmu, &[Read(fetch_opcode)])
+}
+
+fn decode(table: &OpcodeTable, opcode: u8) -> Option<Instruction> {
+    match table {
+        OpcodeTable::Basic => basic_instructions::decode(opcode),
+        OpcodeTable::CB => cb_instructions::decode(opcode),
+    }
+}
+
+fn execute(cpu: &mut Cpu, mmu: &mut Mmu, instruction: &Instruction) -> u16 {
+    trace!("{}", instruction.name);
+
+    let mut m_cycles = run_cycles(cpu, mmu, instruction.cycles);
+
+    if let Some((condition, cycles)) = instruction.branch {
+        if condition(cpu) {
+            m_cycles += run_cycles(cpu, mmu, cycles);
         }
     }
+
+    if let Some(step) = instruction.overlap {
+        step(cpu);
+    }
+
+    m_cycles
 }
 
-fn fetch(cpu: &mut Cpu, mmu: &mut Mmu) -> (OpcodeTable, u8) {
-    let mut table = OpcodeTable::Basic;
-    let mut opcode = mmu.read_byte(cpu.registers.pc);
-
-    if cpu.halt_bug {
-        cpu.halt_bug = false;
-    } else {
-        cpu.registers.pc = cpu.registers.pc.wrapping_add(1);
+fn run_cycles(cpu: &mut Cpu, mmu: &mut Mmu, cycles: &[MCycle]) -> u16 {
+    for &cycle in cycles {
+        mmu.step(T_CYCLES_PER_M_CYCLE, cpu.stopped);
+        cycle.run(cpu, mmu);
     }
 
-    if opcode == 0xCB {
-        table = OpcodeTable::CB;
-        opcode = read_byte_from_pc(cpu, mmu);
-    }
-
-    (table, opcode)
-}
-
-fn execute(
-    table: OpcodeTable,
-    opcode: u8,
-    cpu: &mut Cpu,
-    mmu: &mut Mmu,
-) -> Result<u16, InstructionError> {
-    match table {
-        OpcodeTable::Basic => basic_instructions::execute(opcode, cpu, mmu),
-        OpcodeTable::CB => cb_instructions::execute(opcode, cpu, mmu),
-    }
+    cycles.len() as u16
 }
