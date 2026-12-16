@@ -117,19 +117,25 @@ impl WaveChannel {
     }
 
     pub fn read_wave_ram(&self, offset: usize) -> u8 {
-        if self.enabled.get() {
-            return UNUSED_BYTE;
+        if !self.enabled.get() {
+            return self.wave_ram.read_byte(offset);
         }
 
-        self.wave_ram.read_byte(offset)
+        match self.wave_pattern.last_read_byte() {
+            Some(byte_index) => self.wave_ram.read_byte(byte_index),
+            None => UNUSED_BYTE,
+        }
     }
 
     pub fn write_wave_ram(&mut self, offset: usize, value: u8) {
-        if self.enabled.get() {
+        if !self.enabled.get() {
+            self.wave_ram.write_byte(offset, value);
             return;
         }
 
-        self.wave_ram.write_byte(offset, value);
+        if let Some(byte_index) = self.wave_pattern.last_read_byte() {
+            self.wave_ram.write_byte(byte_index, value);
+        }
     }
 
     fn trigger(&mut self) {

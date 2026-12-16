@@ -9,6 +9,7 @@ const TRIGGER_DELAY: u16 = 3;
 pub struct WavePattern {
     sample_index: usize,
     timer: u16,
+    last_read_byte: Option<usize>,
 }
 
 impl WavePattern {
@@ -20,18 +21,27 @@ impl WavePattern {
 
             self.timer = self.get_timer_reload(period);
             self.sample_index = (self.sample_index + 1) % TOTAL_SAMPLES;
+            self.last_read_byte = Some(self.sample_index / 2);
         }
 
-        self.timer -= wave_clocks;
+        if wave_clocks > 0 {
+            self.timer -= wave_clocks;
+            self.last_read_byte = None;
+        }
     }
 
     pub fn reset(&mut self, period: u16) {
         self.timer = self.get_timer_reload(period) + TRIGGER_DELAY;
         self.sample_index = 0;
+        self.last_read_byte = None;
     }
 
     pub fn sample_index(&self) -> usize {
         self.sample_index
+    }
+
+    pub fn last_read_byte(&self) -> Option<usize> {
+        self.last_read_byte
     }
 
     fn get_timer_reload(&self, period: u16) -> u16 {
