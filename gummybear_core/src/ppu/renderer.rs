@@ -20,7 +20,7 @@ pub type Framebuffer = [[u8; SCREEN_WIDTH]; SCREEN_HEIGHT];
 const WINDOW_X_OFFSET: u8 = 7;
 
 pub struct Renderer {
-    pub framebuffer: Framebuffer,
+    pub framebuffer: Box<Framebuffer>,
     pub scy: u8,
     pub scx: u8,
     pub wy: u8,
@@ -35,7 +35,7 @@ pub struct Renderer {
 impl Default for Renderer {
     fn default() -> Self {
         Self {
-            framebuffer: [[0; SCREEN_WIDTH]; SCREEN_HEIGHT],
+            framebuffer: Box::new([[0; SCREEN_WIDTH]; SCREEN_HEIGHT]),
             scy: 0,
             scx: 0,
             wy: 0,

@@ -122,7 +122,7 @@ impl Core {
         }
 
         (
-            self.mmu.ppu.renderer.framebuffer,
+            *self.mmu.ppu.renderer.framebuffer,
             self.mmu.apu.sample_buffer.take_samples(),
         )
     }

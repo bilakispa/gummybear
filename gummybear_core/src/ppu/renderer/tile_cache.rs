@@ -6,13 +6,13 @@ use cached_tile::CachedTile;
 pub use cached_tile::{Tile, TILE_SIZE};
 
 pub struct TileCache {
-    cache: [CachedTile; TILE_COUNT],
+    cache: Box<[CachedTile; TILE_COUNT]>,
 }
 
 impl Default for TileCache {
     fn default() -> Self {
         Self {
-            cache: [CachedTile::default(); TILE_COUNT],
+            cache: Box::new([CachedTile::default(); TILE_COUNT]),
         }
     }
 }
