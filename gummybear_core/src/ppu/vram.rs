@@ -13,15 +13,15 @@ pub const MAP_WIDTH: usize = 32;
 pub const MAP_SIZE: usize = MAP_WIDTH * MAP_WIDTH;
 
 pub struct Vram {
-    tile_data: [u8; TILE_DATA_SIZE],
-    tile_maps: [u8; TILE_MAPS_SIZE],
+    tile_data: Box<[u8; TILE_DATA_SIZE]>,
+    tile_maps: Box<[u8; TILE_MAPS_SIZE]>,
 }
 
 impl Default for Vram {
     fn default() -> Self {
         Self {
-            tile_data: [0; TILE_DATA_SIZE],
-            tile_maps: [0; TILE_MAPS_SIZE],
+            tile_data: Box::new([0; TILE_DATA_SIZE]),
+            tile_maps: Box::new([0; TILE_MAPS_SIZE]),
         }
     }
 }
