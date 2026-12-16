@@ -125,6 +125,23 @@ pub mod cond {
     impl_operand!(JumpCondition, C, Z, NC, NZ);
 }
 
+#[repr(u8)]
+#[derive(Clone, Copy)]
+pub enum SelectedBit {
+    Bit0,
+    Bit1,
+    Bit2,
+    Bit3,
+    Bit4,
+    Bit5,
+    Bit6,
+    Bit7,
+}
+
+pub mod bit {
+    impl_operand!(SelectedBit, Bit0, Bit1, Bit2, Bit3, Bit4, Bit5, Bit6, Bit7);
+}
+
 pub fn read_byte_from_pc(cpu: &mut Cpu, mmu: &Mmu) -> u8 {
     let byte = mmu.read_byte(cpu.registers.pc);
     cpu.registers.pc = cpu.registers.pc.wrapping_add(1);
@@ -515,6 +532,153 @@ pub fn ccf(cpu: &mut Cpu) {
     flags.n = false;
     flags.h = false;
     flags.c = !flags.c;
+}
+
+pub fn rlc_r<R: Operand<ByteRegister>>(cpu: &mut Cpu) {
+    let value = load_from_register(cpu, R::VALUE);
+
+    let result = value.rotate_left(1);
+
+    let flags = &mut cpu.registers.af.f;
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = false;
+    flags.set_carry_from_bit(value, 7);
+
+    store_to_register(cpu, R::VALUE, result);
+}
+
+pub fn rrc_r<R: Operand<ByteRegister>>(cpu: &mut Cpu) {
+    let value = load_from_register(cpu, R::VALUE);
+
+    let result = value.rotate_right(1);
+
+    let flags = &mut cpu.registers.af.f;
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = false;
+    flags.set_carry_from_bit(value, 0);
+
+    store_to_register(cpu, R::VALUE, result);
+}
+
+pub fn rl_r<R: Operand<ByteRegister>>(cpu: &mut Cpu) {
+    let value = load_from_register(cpu, R::VALUE);
+
+    let flags = &mut cpu.registers.af.f;
+    let carry = flags.c as u8;
+    let result = (value << 1) | carry;
+
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = false;
+    flags.set_carry_from_bit(value, 7);
+
+    store_to_register(cpu, R::VALUE, result);
+}
+
+pub fn rr_r<R: Operand<ByteRegister>>(cpu: &mut Cpu) {
+    let value = load_from_register(cpu, R::VALUE);
+
+    let flags = &mut cpu.registers.af.f;
+    let carry_into_msb = (flags.c as u8) << 7;
+    let result = (value >> 1) | carry_into_msb;
+
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = false;
+    flags.set_carry_from_bit(value, 0);
+
+    store_to_register(cpu, R::VALUE, result);
+}
+
+pub fn sla_r<R: Operand<ByteRegister>>(cpu: &mut Cpu) {
+    let value = load_from_register(cpu, R::VALUE);
+
+    let result = value << 1;
+
+    let flags = &mut cpu.registers.af.f;
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = false;
+    flags.set_carry_from_bit(value, 7);
+
+    store_to_register(cpu, R::VALUE, result);
+}
+
+pub fn sra_r<R: Operand<ByteRegister>>(cpu: &mut Cpu) {
+    let value = load_from_register(cpu, R::VALUE);
+
+    let msb = value & 0x80;
+    let result = (value >> 1) | msb;
+
+    let flags = &mut cpu.registers.af.f;
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = false;
+    flags.set_carry_from_bit(value, 0);
+
+    store_to_register(cpu, R::VALUE, result);
+}
+
+pub fn swap_r<R: Operand<ByteRegister>>(cpu: &mut Cpu) {
+    let value = load_from_register(cpu, R::VALUE);
+
+    let low_nibble = value >> 4;
+    let high_nibble = value << 4;
+    let result = low_nibble | high_nibble;
+
+    let flags = &mut cpu.registers.af.f;
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = false;
+    flags.c = false;
+
+    store_to_register(cpu, R::VALUE, result);
+}
+
+pub fn srl_r<R: Operand<ByteRegister>>(cpu: &mut Cpu) {
+    let value = load_from_register(cpu, R::VALUE);
+
+    let result = value >> 1;
+
+    let flags = &mut cpu.registers.af.f;
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = false;
+    flags.set_carry_from_bit(value, 0);
+
+    store_to_register(cpu, R::VALUE, result);
+}
+
+pub fn bit_b_r<B: Operand<SelectedBit>, R: Operand<ByteRegister>>(cpu: &mut Cpu) {
+    let value = load_from_register(cpu, R::VALUE);
+
+    let mask = 1 << B::VALUE as u8;
+    let result = value & mask;
+
+    let flags = &mut cpu.registers.af.f;
+    flags.check_zero(result);
+    flags.n = false;
+    flags.h = true;
+}
+
+pub fn res_b_r<B: Operand<SelectedBit>, R: Operand<ByteRegister>>(cpu: &mut Cpu) {
+    let value = load_from_register(cpu, R::VALUE);
+
+    let mask = !(1 << B::VALUE as u8);
+    let result = value & mask;
+
+    store_to_register(cpu, R::VALUE, result);
+}
+
+pub fn set_b_r<B: Operand<SelectedBit>, R: Operand<ByteRegister>>(cpu: &mut Cpu) {
+    let value = load_from_register(cpu, R::VALUE);
+
+    let mask = 1 << B::VALUE as u8;
+    let result = value | mask;
+
+    store_to_register(cpu, R::VALUE, result);
 }
 
 pub fn jr_z(cpu: &mut Cpu) {
