@@ -7,7 +7,7 @@ fn main() {
 
         res.set_icon("assets/app.ico");
         res.set("ProductName", "GummyBear");
-        res.set("FileDescription", "A sweet GameBoy emulator");
+        res.set("FileDescription", "GummyBear");
 
         if let Err(e) = res.compile() {
             println!("cargo:warning=Failed to embed Windows icon: {e}");
