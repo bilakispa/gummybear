@@ -13,10 +13,13 @@ use app::App;
 fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     env_logger::init();
 
-    let sdl_context = sdl2::init().map_err(|e| e.to_string())?;
-
     // Windows-only fix. Prevents the OS swallowing the first click after opening something from the native file dialog.
     sdl2::hint::set("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");
+
+    // Linux-only fix. Shows the app name in the volume mixer instead of "SDL Application".
+    sdl2::hint::set("SDL_APP_NAME", "GummyBear");
+
+    let sdl_context = sdl2::init().map_err(|e| e.to_string())?;
 
     let matches = Args::command().get_matches();
     let args = Args::from_arg_matches(&matches)?;
