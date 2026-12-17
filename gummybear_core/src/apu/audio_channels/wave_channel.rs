@@ -117,22 +117,30 @@ impl WaveChannel {
     }
 
     pub fn read_wave_ram(&self, offset: usize) -> u8 {
-        if self.enabled.get() {
-            return UNUSED_BYTE;
+        if !self.enabled.get() {
+            return self.wave_ram.read_byte(offset);
         }
 
-        self.wave_ram.read_byte(offset)
+        match self.wave_pattern.last_read_byte() {
+            Some(byte_index) => self.wave_ram.read_byte(byte_index),
+            None => UNUSED_BYTE,
+        }
     }
 
     pub fn write_wave_ram(&mut self, offset: usize, value: u8) {
-        if self.enabled.get() {
+        if !self.enabled.get() {
+            self.wave_ram.write_byte(offset, value);
             return;
         }
 
-        self.wave_ram.write_byte(offset, value);
+        if let Some(byte_index) = self.wave_pattern.last_read_byte() {
+            self.wave_ram.write_byte(byte_index, value);
+        }
     }
 
     fn trigger(&mut self) {
+        self.corrupt_wave_ram_on_retrigger();
+
         if self.dac_enabled {
             self.enabled.set(true);
         }
@@ -142,6 +150,16 @@ impl WaveChannel {
         if self.length_counter.is_expired() {
             self.length_counter.reset();
             self.clock_length(self.length_counter.ticked_last_step);
+        }
+    }
+
+    fn corrupt_wave_ram_on_retrigger(&mut self) {
+        if !self.enabled.get() {
+            return;
+        }
+
+        if let Some(byte_index) = self.wave_pattern.next_read_byte() {
+            self.wave_ram.corrupt(byte_index);
         }
     }
 }
