@@ -3,8 +3,8 @@ mod screen_palette;
 use sdl2::{
     pixels::{Color, PixelFormatEnum},
     rect::Rect,
-    render::{Canvas, TextureCreator},
-    video::{Window, WindowContext},
+    render::{Canvas, Texture},
+    video::Window,
 };
 
 use gummybear_core::{SCREEN_HEIGHT, SCREEN_WIDTH};
@@ -16,7 +16,7 @@ pub use screen_palette::ScreenPalette;
 const BYTES_PER_PIXEL: usize = 3;
 
 pub struct Display {
-    texture_creator: TextureCreator<WindowContext>,
+    texture: Texture,
     screen_palette: ScreenPalette,
     game_rect: Rect,
     pub canvas: Canvas<Window>,
@@ -32,11 +32,18 @@ impl Display {
 
         canvas.set_draw_color(Color::RGB(0, 0, 0));
 
-        let texture_creator = canvas.texture_creator();
+        let texture = canvas
+            .texture_creator()
+            .create_texture_streaming(
+                PixelFormatEnum::RGB24,
+                SCREEN_WIDTH as u32,
+                SCREEN_HEIGHT as u32,
+            )
+            .map_err(|e| e.to_string())?;
 
         Ok(Display {
             canvas,
-            texture_creator,
+            texture,
             screen_palette: palette.into(),
             game_rect,
         })
@@ -47,16 +54,7 @@ impl Display {
         framebuffer: &[[u8; SCREEN_WIDTH]; SCREEN_HEIGHT],
         lcd_enabled: bool,
     ) -> Result<(), String> {
-        let mut texture = self
-            .texture_creator
-            .create_texture_streaming(
-                PixelFormatEnum::RGB24,
-                SCREEN_WIDTH as u32,
-                SCREEN_HEIGHT as u32,
-            )
-            .map_err(|e| e.to_string())?;
-
-        texture.with_lock(None, |buffer, pitch| {
+        self.texture.with_lock(None, |buffer, pitch| {
             if lcd_enabled {
                 for (y, row) in framebuffer.iter().enumerate() {
                     let row_offset = y * pitch;
@@ -80,7 +78,8 @@ impl Display {
         })?;
 
         self.canvas.clear();
-        self.canvas.copy(&texture, None, Some(self.game_rect))?;
+        self.canvas
+            .copy(&self.texture, None, Some(self.game_rect))?;
 
         Ok(())
     }
